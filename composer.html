@@ -231,11 +231,11 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 8px 12px;
+      padding: 10px 16px;
       background: #fafafa;
-      border-bottom: 1px solid #eee;
-      border-radius: 8px 8px 0 0;
+      border-radius: 8px;
       cursor: move;
+      position: relative;
     }
 
     .block-icon {
@@ -270,52 +270,60 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
 
     .block-port {
-      width: 12px;
-      height: 12px;
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
-      border: 2px solid white;
+      border: 3px solid currentColor;
+      background: #888;
       cursor: crosshair;
-      position: relative;
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 10;
     }
 
     .block-port::after {
       content: '';
       position: absolute;
-      top: -4px;
-      left: -4px;
-      right: -4px;
-      bottom: -4px;
+      top: -6px;
+      left: -6px;
+      right: -6px;
+      bottom: -6px;
     }
 
     .port-in {
-      background: #4a90e2;
+      left: -7px;
     }
 
     .port-out {
-      background: #27ae60;
+      right: -7px;
     }
 
     .block-port:hover {
-      transform: scale(1.2);
+      transform: translateY(-50%) scale(1.3);
+      background: #666;
     }
 
     /* Input block specific */
     .block-input-field {
       flex: 1;
-      padding: 4px 8px;
+      padding: 6px 10px;
       font-family: monospace;
       font-size: 12px;
-      border: 1px solid #ddd;
+      border: 1px solid rgba(0,0,0,0.2);
       border-radius: 4px;
-      margin-right: 8px;
+      background: rgba(255,255,255,0.8);
+      min-width: 80px;
     }
 
     .block-input-field:focus {
       outline: none;
-      border-color: #4a90e2;
+      border-color: rgba(0,0,0,0.4);
+      background: white;
     }
 
     .block-run-btn {
@@ -343,11 +351,16 @@
       color: #d4d4d4;
       font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
       font-size: 11px;
-      padding: 8px 10px;
+      padding: 8px 12px;
       border-radius: 0 0 8px 8px;
-      min-height: 40px;
+      min-height: 50px;
       max-height: 120px;
       overflow-y: auto;
+    }
+
+    /* Output block header shouldn't have bottom radius */
+    .output-block .block-header {
+      border-radius: 8px 8px 0 0;
     }
 
     .terminal-line {
@@ -538,8 +551,8 @@
     /* Block I/O info - only show when selected */
     .block-io-info {
       padding: 6px 12px;
-      background: #f8f8f8;
-      border-top: 1px solid #eee;
+      background: rgba(0,0,0,0.05);
+      border-top: 1px solid rgba(0,0,0,0.1);
       border-radius: 0 0 8px 8px;
       font-family: monospace;
       font-size: 11px;
@@ -551,6 +564,11 @@
 
     .block.selected .block-io-info {
       display: block;
+    }
+
+    /* When io-info is shown, header shouldn't have bottom radius */
+    .block.selected:not(.output-block) .block-header {
+      border-radius: 8px 8px 0 0;
     }
 
     .block-io-info .io-row {
@@ -926,22 +944,19 @@
         // Input block: text field + output port + always-visible run button
         el.classList.add('input-block');
         const output = blockOutputs[block.id];
-        const headerColor = block.color || '#f0fdf4';
+        const headerColor = block.color || '#a8e6cf';
         el.innerHTML = `
           <div class="block-actions">
-            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#f0fdf4'}" title="Block color">
+            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#a8e6cf'}" title="Block color">
             <button class="block-action-btn" data-action="edit" title="Edit">✏️</button>
             <button class="block-action-btn delete" data-action="delete" title="Delete">🗑️</button>
           </div>
           <div class="block-header" style="background: ${headerColor}">
             <span class="block-icon">📥</span>
-            <span class="block-name">Text Input</span>
-          </div>
-          <div class="block-body">
             <input type="text" class="block-input-field" data-action="input-value"
                    placeholder="Enter value..." value="${escapeHtml(block.value || '')}">
             <button class="block-run-btn" data-action="run" title="Run">▶</button>
-            <div class="block-port port-out" data-port="out" data-block="${block.id}"></div>
+            <div class="block-port port-out" data-port="out" data-block="${block.id}" style="color: ${headerColor}"></div>
           </div>
           ${output ? `<div class="block-io-info"><div class="io-row"><span class="io-label">out:</span><span class="io-value success">${escapeHtml(formatValue(output.value))}</span></div></div>` : ''}
         `;
@@ -949,19 +964,17 @@
         // Output block: input port only + terminal-like display
         el.classList.add('output-block');
         const outputLines = blockOutputs[block.id]?.lines || [];
-        const headerColor = block.color || '#e8f4fc';
+        const headerColor = block.color || '#88d4f7';
         el.innerHTML = `
           <div class="block-actions">
-            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#e8f4fc'}" title="Block color">
+            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#88d4f7'}" title="Block color">
             <button class="block-action-btn" data-action="clear-output" title="Clear">🧹</button>
             <button class="block-action-btn delete" data-action="delete" title="Delete">🗑️</button>
           </div>
           <div class="block-header" style="background: ${headerColor}">
+            <div class="block-port port-in" data-port="in" data-block="${block.id}" style="color: ${headerColor}"></div>
             <span class="block-icon">📤</span>
             <span class="block-name">Text Output</span>
-          </div>
-          <div class="block-body">
-            <div class="block-port port-in" data-port="in" data-block="${block.id}"></div>
           </div>
           <div class="block-terminal">${outputLines.length > 0 ? outputLines.map(l => `<div class="terminal-line">${escapeHtml(formatValue(l))}</div>`).join('') : '<div class="terminal-empty">No output yet</div>'}</div>
         `;
@@ -976,21 +989,19 @@
         // Get input value from upstream
         const upstream = currentComp.connections.find(c => c.toBlock === block.id);
         const inputValue = upstream && blockOutputs[upstream.fromBlock] ? blockOutputs[upstream.fromBlock].value : null;
-        const headerColor = block.color || '#fafafa';
+        const headerColor = block.color || '#f0e6ff';
 
         el.innerHTML = `
           <div class="block-actions">
-            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#fafafa'}" title="Block color">
+            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#f0e6ff'}" title="Block color">
             <button class="block-action-btn" data-action="edit" title="Edit">✏️</button>
             <button class="block-action-btn delete" data-action="delete" title="Delete">🗑️</button>
           </div>
           <div class="block-header" style="background: ${headerColor}">
+            <div class="block-port port-in" data-port="in" data-block="${block.id}" style="color: ${headerColor}"></div>
             <span class="block-icon">${lang?.icon || '📄'}</span>
             <span class="block-name">${script.name || 'untitled'}</span>
-          </div>
-          <div class="block-body">
-            <div class="block-port port-in" data-port="in" data-block="${block.id}"></div>
-            <div class="block-port port-out" data-port="out" data-block="${block.id}"></div>
+            <div class="block-port port-out" data-port="out" data-block="${block.id}" style="color: ${headerColor}"></div>
           </div>
           <div class="block-io-info">
             ${inputValue !== null ? `<div class="io-row"><span class="io-label">in:</span><span class="io-value">${escapeHtml(formatValue(inputValue))}</span></div>` : ''}
@@ -1109,14 +1120,16 @@
       const block = currentComp.blocks.find(b => b.id === blockId);
       if (!block) return;
 
+      // Infer block type if not set (for backwards compatibility)
+      const blockType = block.type || (block.scriptId ? 'script' : (block.value !== undefined ? 'input' : 'output'));
+
       let title = '';
       let content = '';
-      let canEdit = true;
 
-      if (block.type === 'input') {
+      if (blockType === 'input') {
         title = 'Edit Input Block';
         content = block.value || '';
-      } else if (block.type === 'script') {
+      } else if (blockType === 'script' || block.scriptId) {
         const script = scripts.find(s => s.id === block.scriptId);
         if (!script) return;
         title = `Edit: ${script.name || 'untitled'}`;
@@ -1385,39 +1398,35 @@
         }
       });
 
-      // Block interactions
+      // Action button clicks (use click event for buttons)
+      els.blocksContainer.addEventListener('click', (e) => {
+        const block = e.target.closest('.block');
+        if (!block) return;
+
+        const blockId = block.dataset.blockId;
+        const actionEl = e.target.closest('[data-action]');
+        const action = actionEl?.dataset.action;
+
+        if (action === 'delete') {
+          deleteBlock(blockId);
+        } else if (action === 'edit') {
+          openEditModal(blockId);
+        } else if (action === 'clear-output') {
+          if (blockOutputs[blockId]) {
+            blockOutputs[blockId] = { lines: [] };
+            renderCanvas();
+          }
+        } else if (action === 'run') {
+          runBlock(blockId);
+        }
+      });
+
+      // Block interactions (dragging, connections)
       els.blocksContainer.addEventListener('mousedown', (e) => {
         const block = e.target.closest('.block');
         if (!block) return;
 
         const blockId = block.dataset.blockId;
-
-        // Delete button
-        if (e.target.dataset.action === 'delete') {
-          deleteBlock(blockId);
-          return;
-        }
-
-        // Edit button
-        if (e.target.dataset.action === 'edit') {
-          openEditModal(blockId);
-          return;
-        }
-
-        // Clear output button (for output blocks)
-        if (e.target.dataset.action === 'clear-output') {
-          if (blockOutputs[blockId]) {
-            blockOutputs[blockId] = { lines: [] };
-            renderCanvas();
-          }
-          return;
-        }
-
-        // Run button (for input blocks)
-        if (e.target.dataset.action === 'run') {
-          runBlock(blockId);
-          return;
-        }
 
         // Port - start connection
         if (e.target.classList.contains('port-out')) {
@@ -1464,9 +1473,12 @@
           }
         } else if (e.target.dataset.action === 'color') {
           block.color = e.target.value;
-          // Update header color immediately
+          // Update header and port colors immediately
           const header = blockEl.querySelector('.block-header');
           if (header) header.style.background = e.target.value;
+          blockEl.querySelectorAll('.block-port').forEach(port => {
+            port.style.color = e.target.value;
+          });
           debouncedSave();
         }
       });
