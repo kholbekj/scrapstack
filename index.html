@@ -469,6 +469,16 @@
       <span class="slot-title" id="peer-count">0 peers</span>
     </div>
     <div class="top-bar-right">
+      <button class="icon-btn" id="composer-btn" title="Composer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="6" height="6" rx="1"></rect>
+          <rect x="15" y="15" width="6" height="6" rx="1"></rect>
+          <path d="M9 6h6"></path>
+          <path d="M12 6v9"></path>
+          <path d="M9 18h6"></path>
+        </svg>
+        <span>Composer</span>
+      </button>
       <button class="icon-btn" id="lessons-btn" title="Lessons">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
@@ -929,6 +939,11 @@
     // ==================== EVENT LISTENERS ====================
 
     function setupEventListeners() {
+      // Navigation
+      document.getElementById('composer-btn').addEventListener('click', () => {
+        window.location.href = 'composer';
+      });
+
       // View switching
       elements.lessonsBtn.addEventListener('click', showLessonsView);
       elements.backToScriptsFromLessons.addEventListener('click', showScriptsView);

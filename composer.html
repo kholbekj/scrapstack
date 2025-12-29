@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScrapStack - Composer</title>
+  <link rel="stylesheet" href="shared/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/scittle@0.7.30/dist/scittle.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "@drifting-ink/ledger": "https://esm.sh/@drifting-ink/ledger"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .top-bar { flex-shrink: 0; }
+
+    .main-container {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 240px;
+      background: #1e1e1e;
+      border-right: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .sidebar-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sidebar-header h3 {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #888;
+    }
+
+    .sidebar-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+
+    .sidebar-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      color: #ccc;
+      font-size: 13px;
+      cursor: grab;
+      transition: background 0.15s;
+    }
+
+    .sidebar-item:hover {
+      background: #2a2a2a;
+    }
+
+    .sidebar-item.dragging {
+      opacity: 0.5;
+    }
+
+    .sidebar-icon {
+      font-size: 14px;
+    }
+
+    .sidebar-name {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar-section {
+      padding: 12px 16px 6px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #666;
+    }
+
+    /* Canvas area */
+    .canvas-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .canvas-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px;
+      background: #fafafa;
+      border-bottom: 1px solid #ddd;
+    }
+
+    .comp-name {
+      flex: 1;
+      padding: 6px 10px;
+      font-size: 14px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+
+    .canvas-wrapper {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #f5f5f5;
+      background-image:
+        linear-gradient(#e8e8e8 1px, transparent 1px),
+        linear-gradient(90deg, #e8e8e8 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .canvas.drag-over {
+      background-color: #e8f4fc;
+    }
+
+    /* SVG layer for connections */
+    .connections-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .connection {
+      fill: none;
+      stroke: #888;
+      stroke-width: 2;
+      pointer-events: stroke;
+    }
+
+    .connection:hover {
+      stroke: #e74c3c;
+      stroke-width: 3;
+      cursor: pointer;
+    }
+
+    .connection.active {
+      stroke: #4a90e2;
+      stroke-width: 3;
+    }
+
+    .temp-connection {
+      fill: none;
+      stroke: #4a90e2;
+      stroke-width: 2;
+      stroke-dasharray: 5,5;
+    }
+
+    /* Blocks */
+    .block {
+      position: absolute;
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      min-width: 140px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      user-select: none;
+    }
+
+    .block:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+
+    .block.selected {
+      border-color: #4a90e2;
+      box-shadow: 0 0 0 2px rgba(74,144,226,0.2);
+    }
+
+    .block.running {
+      border-color: #f39c12;
+      box-shadow: 0 0 0 2px rgba(243,156,18,0.3);
+    }
+
+    .block.success {
+      border-color: #27ae60;
+    }
+
+    .block.error {
+      border-color: #e74c3c;
+    }
+
+    .block-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      background: #fafafa;
+      border-bottom: 1px solid #eee;
+      border-radius: 8px 8px 0 0;
+      cursor: move;
+    }
+
+    .block-icon {
+      font-size: 14px;
+    }
+
+    .block-name {
+      flex: 1;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .block-delete {
+      background: none;
+      border: none;
+      color: #999;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 0;
+      line-height: 1;
+    }
+
+    .block-delete:hover {
+      color: #e74c3c;
+    }
+
+    .block-body {
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .block-port {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid white;
+      cursor: crosshair;
+      position: relative;
+    }
+
+    .block-port::after {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: -4px;
+      right: -4px;
+      bottom: -4px;
+    }
+
+    .port-in {
+      background: #4a90e2;
+    }
+
+    .port-out {
+      background: #27ae60;
+    }
+
+    .block-port:hover {
+      transform: scale(1.2);
+    }
+
+    .block-run {
+      background: #4a90e2;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .block-run:hover {
+      background: #357abd;
+    }
+
+    .block-output {
+      padding: 6px 12px;
+      background: #f8f8f8;
+      border-top: 1px solid #eee;
+      border-radius: 0 0 8px 8px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #666;
+      max-height: 60px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .block-output.error {
+      color: #e74c3c;
+      background: #fdf2f2;
+    }
+
+    .block-output.success {
+      color: #27ae60;
+      background: #f2fdf5;
+    }
+
+    /* Output panel */
+    .output-panel {
+      height: 120px;
+      background: #1e1e1e;
+      border-top: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .output-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      background: #252526;
+      border-bottom: 1px solid #333;
+    }
+
+    .output-header span {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #888;
+    }
+
+    .output-clear {
+      background: none;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      font-size: 11px;
+    }
+
+    .output-clear:hover {
+      color: #fff;
+    }
+
+    .output-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 12px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #d4d4d4;
+    }
+
+    .output-content .log { color: #d4d4d4; }
+    .output-content .error { color: #f44747; }
+    .output-content .success { color: #4ec9b0; }
+    .output-content .info { color: #4a90e2; }
+
+    /* Navigation buttons */
+    .nav-btn {
+      background: none;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-btn:hover {
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+    }
+
+    .comp-select {
+      padding: 6px 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 13px;
+      background: white;
+    }
+
+    .header-btn {
+      padding: 6px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background: white;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .header-btn:hover {
+      background: #f5f5f5;
+    }
+
+    .header-btn.danger {
+      color: #e74c3c;
+      border-color: #e74c3c;
+    }
+
+    .header-btn.danger:hover {
+      background: #e74c3c;
+      color: white;
+    }
+
+    .empty-canvas {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: #888;
+    }
+
+    .empty-canvas h3 {
+      margin: 0 0 8px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <h1>Composer</h1>
+    </div>
+    <div class="top-bar-right">
+      <button class="nav-btn" onclick="window.location.href='/'">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M19 12H5M12 19l-7-7 7-7"/>
+        </svg>
+        Scripts
+      </button>
+    </div>
+  </div>
+
+  <div class="main-container">
+    <!-- Scripts Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <h3>Scripts</h3>
+      </div>
+      <div class="sidebar-list" id="script-list">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- Canvas Area -->
+    <div class="canvas-container">
+      <div class="canvas-header">
+        <select class="comp-select" id="comp-select">
+          <option value="">New Composition</option>
+        </select>
+        <input type="text" class="comp-name" id="comp-name" placeholder="Composition name">
+        <button class="header-btn" id="new-comp-btn">New</button>
+        <button class="header-btn danger" id="delete-comp-btn">Delete</button>
+      </div>
+
+      <div class="canvas-wrapper">
+        <div class="canvas" id="canvas">
+          <svg class="connections-layer" id="connections-svg"></svg>
+          <div id="blocks-container"></div>
+          <div class="empty-canvas" id="empty-canvas">
+            <h3>Drag scripts here</h3>
+            <p>Drop scripts from the sidebar to create blocks</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="output-panel">
+        <div class="output-header">
+          <span>Output</span>
+          <button class="output-clear" id="clear-output">Clear</button>
+        </div>
+        <div class="output-content" id="output"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { getLanguages, getLanguage } from './slot-config.js';
+    import { persistence } from './slot-persistence.js';
+    import { registerLanguage, switchLanguage, executeCode } from './shared/language-registry.js';
+    import { lua } from './shared/languages/lua.js';
+    import { clojure } from './shared/languages/clojure.js';
+
+    registerLanguage(lua);
+    registerLanguage(clojure);
+
+    // State
+    let scripts = [];
+    let compositions = [];
+    let currentComp = null;
+    let blockOutputs = {};
+    let selectedBlock = null;
+    let draggingBlock = null;
+    let dragOffset = { x: 0, y: 0 };
+    let connecting = null;
+    let saveTimeout = null;
+
+    // DOM
+    const els = {
+      scriptList: document.getElementById('script-list'),
+      compSelect: document.getElementById('comp-select'),
+      compName: document.getElementById('comp-name'),
+      newCompBtn: document.getElementById('new-comp-btn'),
+      deleteCompBtn: document.getElementById('delete-comp-btn'),
+      canvas: document.getElementById('canvas'),
+      connectionsSvg: document.getElementById('connections-svg'),
+      blocksContainer: document.getElementById('blocks-container'),
+      emptyCanvas: document.getElementById('empty-canvas'),
+      output: document.getElementById('output'),
+      clearOutput: document.getElementById('clear-output')
+    };
+
+    // ==================== INIT ====================
+
+    async function init() {
+      await persistence.init();
+      scripts = await persistence.getAllScripts();
+      compositions = await persistence.getAllCompositions();
+
+      renderScriptList();
+      renderCompSelect();
+
+      if (compositions.length > 0) {
+        loadComposition(compositions[0].id);
+      } else {
+        createNewComposition();
+      }
+
+      setupEventListeners();
+    }
+
+    // ==================== SCRIPTS SIDEBAR ====================
+
+    function renderScriptList() {
+      els.scriptList.innerHTML = '';
+
+      if (scripts.length === 0) {
+        els.scriptList.innerHTML = '<div style="padding: 16px; color: #666; font-size: 12px;">No scripts yet</div>';
+        return;
+      }
+
+      const byLang = {};
+      scripts.forEach(s => {
+        if (!byLang[s.language]) byLang[s.language] = [];
+        byLang[s.language].push(s);
+      });
+
+      Object.entries(byLang).forEach(([langName, langScripts]) => {
+        const lang = getLanguage(langName);
+
+        const section = document.createElement('div');
+        section.className = 'sidebar-section';
+        section.textContent = lang?.displayName || langName;
+        els.scriptList.appendChild(section);
+
+        langScripts.forEach(script => {
+          const item = document.createElement('div');
+          item.className = 'sidebar-item';
+          item.draggable = true;
+          item.dataset.scriptId = script.id;
+
+          item.innerHTML = `
+            <span class="sidebar-icon">${lang?.icon || '📄'}</span>
+            <span class="sidebar-name">${script.name || 'untitled'}</span>
+          `;
+
+          item.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('scriptId', script.id);
+            item.classList.add('dragging');
+          });
+
+          item.addEventListener('dragend', () => {
+            item.classList.remove('dragging');
+          });
+
+          els.scriptList.appendChild(item);
+        });
+      });
+    }
+
+    // ==================== COMPOSITIONS ====================
+
+    function renderCompSelect() {
+      els.compSelect.innerHTML = '<option value="">New Composition</option>';
+      compositions.forEach(comp => {
+        const opt = document.createElement('option');
+        opt.value = comp.id;
+        opt.textContent = comp.name || 'Untitled';
+        els.compSelect.appendChild(opt);
+      });
+    }
+
+    async function createNewComposition() {
+      currentComp = {
+        name: 'Untitled',
+        blocks: [],
+        connections: []
+      };
+      blockOutputs = {};
+      els.compName.value = currentComp.name;
+      els.compSelect.value = '';
+      renderCanvas();
+    }
+
+    async function loadComposition(id) {
+      const comp = await persistence.getComposition(id);
+      if (!comp) return;
+
+      currentComp = comp;
+      blockOutputs = {};
+      els.compName.value = comp.name || '';
+      els.compSelect.value = comp.id;
+      renderCanvas();
+    }
+
+    async function saveComposition() {
+      if (!currentComp) return;
+      currentComp.name = els.compName.value;
+      const saved = await persistence.saveComposition(currentComp);
+      currentComp = saved;
+
+      if (!compositions.find(c => c.id === saved.id)) {
+        compositions.unshift(saved);
+        renderCompSelect();
+      }
+      els.compSelect.value = saved.id;
+    }
+
+    function debouncedSave() {
+      if (saveTimeout) clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(saveComposition, 500);
+    }
+
+    async function deleteComposition() {
+      if (!currentComp?.id) return;
+      if (!confirm('Delete this composition?')) return;
+
+      await persistence.deleteComposition(currentComp.id);
+      compositions = compositions.filter(c => c.id !== currentComp.id);
+      renderCompSelect();
+
+      if (compositions.length > 0) {
+        loadComposition(compositions[0].id);
+      } else {
+        createNewComposition();
+      }
+    }
+
+    // ==================== CANVAS ====================
+
+    function renderCanvas() {
+      els.blocksContainer.innerHTML = '';
+      els.emptyCanvas.style.display = currentComp.blocks.length === 0 ? 'block' : 'none';
+
+      currentComp.blocks.forEach(block => {
+        renderBlock(block);
+      });
+
+      renderConnections();
+    }
+
+    function renderBlock(block) {
+      const script = scripts.find(s => s.id === block.scriptId);
+      if (!script) return;
+
+      const lang = getLanguage(script.language);
+
+      const el = document.createElement('div');
+      el.className = 'block';
+      el.dataset.blockId = block.id;
+      el.style.left = block.x + 'px';
+      el.style.top = block.y + 'px';
+
+      const output = blockOutputs[block.id];
+      const outputClass = output?.error ? 'error' : output?.success ? 'success' : '';
+
+      el.innerHTML = `
+        <div class="block-header">
+          <span class="block-icon">${lang?.icon || '📄'}</span>
+          <span class="block-name">${script.name || 'untitled'}</span>
+          <button class="block-delete" data-action="delete">&times;</button>
+        </div>
+        <div class="block-body">
+          <div class="block-port port-in" data-port="in" data-block="${block.id}"></div>
+          <button class="block-run" data-action="run">Run</button>
+          <div class="block-port port-out" data-port="out" data-block="${block.id}"></div>
+        </div>
+        ${output ? `<div class="block-output ${outputClass}">${escapeHtml(String(output.value ?? output.error ?? ''))}</div>` : ''}
+      `;
+
+      els.blocksContainer.appendChild(el);
+    }
+
+    function renderConnections() {
+      els.connectionsSvg.innerHTML = '';
+
+      currentComp.connections.forEach(conn => {
+        const fromBlock = document.querySelector(`[data-block-id="${conn.fromBlock}"]`);
+        const toBlock = document.querySelector(`[data-block-id="${conn.toBlock}"]`);
+        if (!fromBlock || !toBlock) return;
+
+        const fromPort = fromBlock.querySelector('.port-out');
+        const toPort = toBlock.querySelector('.port-in');
+
+        const path = createConnectionPath(fromPort, toPort);
+        path.dataset.connectionId = conn.id;
+        path.classList.add('connection');
+        path.style.pointerEvents = 'stroke';
+
+        path.addEventListener('click', () => {
+          if (confirm('Delete this connection?')) {
+            currentComp.connections = currentComp.connections.filter(c => c.id !== conn.id);
+            debouncedSave();
+            renderConnections();
+          }
+        });
+
+        els.connectionsSvg.appendChild(path);
+      });
+    }
+
+    function createConnectionPath(fromEl, toEl) {
+      const canvasRect = els.canvas.getBoundingClientRect();
+      const fromRect = fromEl.getBoundingClientRect();
+      const toRect = toEl.getBoundingClientRect();
+
+      const from = {
+        x: fromRect.left + fromRect.width / 2 - canvasRect.left,
+        y: fromRect.top + fromRect.height / 2 - canvasRect.top
+      };
+      const to = {
+        x: toRect.left + toRect.width / 2 - canvasRect.left,
+        y: toRect.top + toRect.height / 2 - canvasRect.top
+      };
+
+      const dx = Math.abs(to.x - from.x) * 0.5;
+      const d = `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`;
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      return path;
+    }
+
+    // ==================== BLOCKS ====================
+
+    function addBlock(scriptId, x, y) {
+      const block = {
+        id: `block_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        scriptId,
+        x,
+        y
+      };
+      currentComp.blocks.push(block);
+      els.emptyCanvas.style.display = 'none';
+      renderBlock(block);
+      debouncedSave();
+    }
+
+    function deleteBlock(blockId) {
+      currentComp.blocks = currentComp.blocks.filter(b => b.id !== blockId);
+      currentComp.connections = currentComp.connections.filter(
+        c => c.fromBlock !== blockId && c.toBlock !== blockId
+      );
+      delete blockOutputs[blockId];
+      renderCanvas();
+      debouncedSave();
+    }
+
+    function updateBlockPosition(blockId, x, y) {
+      const block = currentComp.blocks.find(b => b.id === blockId);
+      if (block) {
+        block.x = x;
+        block.y = y;
+      }
+    }
+
+    // ==================== CONNECTIONS ====================
+
+    function addConnection(fromBlock, toBlock) {
+      // Prevent self-connection
+      if (fromBlock === toBlock) return;
+
+      // Prevent duplicate
+      if (currentComp.connections.some(c => c.fromBlock === fromBlock && c.toBlock === toBlock)) return;
+
+      // Prevent cycles (simple check)
+      if (wouldCreateCycle(fromBlock, toBlock)) {
+        log('Cannot create connection: would create a cycle', 'error');
+        return;
+      }
+
+      const conn = {
+        id: `conn_${Date.now()}`,
+        fromBlock,
+        toBlock
+      };
+      currentComp.connections.push(conn);
+      renderConnections();
+      debouncedSave();
+    }
+
+    function wouldCreateCycle(fromBlock, toBlock) {
+      // Check if toBlock can reach fromBlock through existing connections
+      const visited = new Set();
+      const queue = [toBlock];
+
+      while (queue.length > 0) {
+        const current = queue.shift();
+        if (current === fromBlock) return true;
+        if (visited.has(current)) continue;
+        visited.add(current);
+
+        const outgoing = currentComp.connections.filter(c => c.fromBlock === current);
+        outgoing.forEach(c => queue.push(c.toBlock));
+      }
+      return false;
+    }
+
+    // ==================== EXECUTION ====================
+
+    async function runBlock(blockId) {
+      const block = currentComp.blocks.find(b => b.id === blockId);
+      if (!block) return;
+
+      const script = scripts.find(s => s.id === block.scriptId);
+      if (!script) return;
+
+      const blockEl = document.querySelector(`[data-block-id="${blockId}"]`);
+      blockEl?.classList.add('running');
+      blockEl?.classList.remove('success', 'error');
+
+      // Get input from upstream
+      const upstream = currentComp.connections.find(c => c.toBlock === blockId);
+      const input = upstream ? blockOutputs[upstream.fromBlock]?.value : '';
+
+      log(`Running: ${script.name}`, 'info');
+      if (upstream) {
+        log(`  input: ${formatValue(input)}`, 'log');
+      }
+
+      try {
+        await switchLanguage(script.language, (msg) => log(msg, 'log'));
+        const result = await executeCode(script.code, { input });
+
+        if (result.success) {
+          blockOutputs[blockId] = { success: true, value: result.output };
+          log(`  => ${formatValue(result.output)}`, 'success');
+          blockEl?.classList.remove('running');
+          blockEl?.classList.add('success');
+        } else {
+          blockOutputs[blockId] = { error: result.error };
+          log(`  Error: ${result.error}`, 'error');
+          blockEl?.classList.remove('running');
+          blockEl?.classList.add('error');
+        }
+      } catch (err) {
+        blockOutputs[blockId] = { error: err.message };
+        log(`  Error: ${err.message}`, 'error');
+        blockEl?.classList.remove('running');
+        blockEl?.classList.add('error');
+      }
+
+      // Update block display
+      renderCanvas();
+
+      // Chain downstream
+      const downstream = currentComp.connections.filter(c => c.fromBlock === blockId);
+      for (const conn of downstream) {
+        await runBlock(conn.toBlock);
+      }
+    }
+
+    // ==================== OUTPUT ====================
+
+    function log(text, type = 'log') {
+      const line = document.createElement('div');
+      line.className = type;
+      line.textContent = text;
+      els.output.appendChild(line);
+      els.output.scrollTop = els.output.scrollHeight;
+    }
+
+    function clearLog() {
+      els.output.innerHTML = '';
+    }
+
+    // ==================== HELPERS ====================
+
+    function formatValue(v) {
+      if (v === null) return 'nil';
+      if (v === undefined) return 'undefined';
+      if (typeof v === 'string') return `"${v}"`;
+      if (Array.isArray(v)) return `[${v.map(formatValue).join(', ')}]`;
+      if (typeof v === 'object') return JSON.stringify(v);
+      return String(v);
+    }
+
+    function escapeHtml(s) {
+      const div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    // ==================== EVENT LISTENERS ====================
+
+    function setupEventListeners() {
+      // Composition select
+      els.compSelect.addEventListener('change', (e) => {
+        if (e.target.value) {
+          loadComposition(e.target.value);
+        } else {
+          createNewComposition();
+        }
+      });
+
+      els.compName.addEventListener('input', debouncedSave);
+      els.newCompBtn.addEventListener('click', createNewComposition);
+      els.deleteCompBtn.addEventListener('click', deleteComposition);
+      els.clearOutput.addEventListener('click', clearLog);
+
+      // Canvas drop
+      els.canvas.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        els.canvas.classList.add('drag-over');
+      });
+
+      els.canvas.addEventListener('dragleave', () => {
+        els.canvas.classList.remove('drag-over');
+      });
+
+      els.canvas.addEventListener('drop', (e) => {
+        e.preventDefault();
+        els.canvas.classList.remove('drag-over');
+
+        const scriptId = e.dataTransfer.getData('scriptId');
+        if (!scriptId) return;
+
+        const rect = els.canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left - 70;
+        const y = e.clientY - rect.top - 30;
+        addBlock(scriptId, Math.max(0, x), Math.max(0, y));
+      });
+
+      // Block interactions
+      els.blocksContainer.addEventListener('mousedown', (e) => {
+        const block = e.target.closest('.block');
+        if (!block) return;
+
+        const blockId = block.dataset.blockId;
+
+        // Delete button
+        if (e.target.dataset.action === 'delete') {
+          deleteBlock(blockId);
+          return;
+        }
+
+        // Run button
+        if (e.target.dataset.action === 'run') {
+          runBlock(blockId);
+          return;
+        }
+
+        // Port - start connection
+        if (e.target.classList.contains('port-out')) {
+          e.stopPropagation();
+          connecting = {
+            fromBlock: blockId,
+            fromEl: e.target
+          };
+          return;
+        }
+
+        // Header - drag block
+        if (e.target.closest('.block-header')) {
+          draggingBlock = block;
+          const rect = block.getBoundingClientRect();
+          dragOffset.x = e.clientX - rect.left;
+          dragOffset.y = e.clientY - rect.top;
+          block.style.zIndex = 1000;
+        }
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        // Dragging block
+        if (draggingBlock) {
+          const canvasRect = els.canvas.getBoundingClientRect();
+          const x = e.clientX - canvasRect.left - dragOffset.x;
+          const y = e.clientY - canvasRect.top - dragOffset.y;
+
+          draggingBlock.style.left = Math.max(0, x) + 'px';
+          draggingBlock.style.top = Math.max(0, y) + 'px';
+
+          updateBlockPosition(draggingBlock.dataset.blockId, Math.max(0, x), Math.max(0, y));
+          renderConnections();
+        }
+
+        // Drawing connection
+        if (connecting) {
+          const temp = els.connectionsSvg.querySelector('.temp-connection');
+          if (temp) temp.remove();
+
+          const canvasRect = els.canvas.getBoundingClientRect();
+          const fromRect = connecting.fromEl.getBoundingClientRect();
+
+          const from = {
+            x: fromRect.left + fromRect.width / 2 - canvasRect.left,
+            y: fromRect.top + fromRect.height / 2 - canvasRect.top
+          };
+          const to = {
+            x: e.clientX - canvasRect.left,
+            y: e.clientY - canvasRect.top
+          };
+
+          const dx = Math.abs(to.x - from.x) * 0.5;
+          const d = `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`;
+
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', d);
+          path.classList.add('temp-connection');
+          els.connectionsSvg.appendChild(path);
+        }
+      });
+
+      document.addEventListener('mouseup', (e) => {
+        if (draggingBlock) {
+          draggingBlock.style.zIndex = '';
+          draggingBlock = null;
+          debouncedSave();
+        }
+
+        if (connecting) {
+          const temp = els.connectionsSvg.querySelector('.temp-connection');
+          if (temp) temp.remove();
+
+          // Check if dropped on input port
+          if (e.target.classList.contains('port-in')) {
+            const toBlock = e.target.dataset.block;
+            addConnection(connecting.fromBlock, toBlock);
+          }
+
+          connecting = null;
+        }
+      });
+
+      // Keyboard
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (selectedBlock && document.activeElement.tagName !== 'INPUT') {
+            deleteBlock(selectedBlock);
+            selectedBlock = null;
+          }
+        }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -6,7 +6,7 @@
 export class SlotPersistence {
   constructor() {
     this.dbName = 'scrapstack-slots';
-    this.dbVersion = 3;  // Bumped for user scripts
+    this.dbVersion = 4;  // Bumped for compositions
     this.db = null;
   }
 
@@ -53,6 +53,12 @@ export class SlotPersistence {
           const scriptsStore = db.createObjectStore('user_scripts', { keyPath: 'id' });
           scriptsStore.createIndex('language', 'language', { unique: false });
           scriptsStore.createIndex('updatedAt', 'updatedAt', { unique: false });
+        }
+
+        // Store compositions (visual block layouts)
+        if (!db.objectStoreNames.contains('compositions')) {
+          const compStore = db.createObjectStore('compositions', { keyPath: 'id' });
+          compStore.createIndex('updatedAt', 'updatedAt', { unique: false });
         }
 
         console.log('IndexedDB schema created/upgraded');
@@ -372,6 +378,89 @@ export class SlotPersistence {
     return new Promise((resolve, reject) => {
       const tx = this.db.transaction('user_scripts', 'readwrite');
       const store = tx.objectStore('user_scripts');
+      const request = store.delete(id);
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  // ==================== COMPOSITIONS ====================
+
+  /**
+   * Generate a unique composition ID
+   */
+  _generateCompositionId() {
+    return `comp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  /**
+   * Save a composition
+   */
+  async saveComposition(composition) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('compositions', 'readwrite');
+      const store = tx.objectStore('compositions');
+
+      if (!composition.id) {
+        composition.id = this._generateCompositionId();
+        composition.createdAt = new Date().toISOString();
+      }
+      composition.updatedAt = new Date().toISOString();
+
+      const request = store.put(composition);
+      request.onsuccess = () => resolve(composition);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Get a composition by ID
+   */
+  async getComposition(id) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('compositions', 'readonly');
+      const store = tx.objectStore('compositions');
+      const request = store.get(id);
+
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Get all compositions
+   */
+  async getAllCompositions() {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('compositions', 'readonly');
+      const store = tx.objectStore('compositions');
+      const request = store.getAll();
+
+      request.onsuccess = () => {
+        const compositions = request.result || [];
+        compositions.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+        resolve(compositions);
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Delete a composition
+   */
+  async deleteComposition(id) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('compositions', 'readwrite');
+      const store = tx.objectStore('compositions');
       const request = store.delete(id);
 
       request.onsuccess = () => resolve();
