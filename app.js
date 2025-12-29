@@ -1,15 +1,17 @@
 /**
- * ScrapStack - Minimal P2P Presence
- * Shows connected peer count using Ledger
+ * ScrapStack - P2P Presence and Messaging
+ * Shows connected peer count and enables peer-to-peer messaging using Ledger
  */
 
 import { Ledger } from '@drifting-ink/ledger';
+import { persistence } from './slot-persistence.js';
 
 // Static room token for P2P presence
 const ROOM_TOKEN = 'scrapstack-default-room';
 const SIGNALING_URL = 'wss://drifting.ink/ws/signal';
 
-let db = null;
+// Export db for use in composer
+export let db = null;
 let peerCount = 0;
 
 /**
@@ -24,25 +26,49 @@ export async function initP2P() {
     await db.init();
     console.log('[P2P] Database initialized');
 
-    // Create minimal table (required for sync)
+    // Create presence table (required for sync)
     await db.exec(`
       CREATE TABLE IF NOT EXISTS presence (
         id TEXT PRIMARY KEY NOT NULL,
         timestamp TEXT DEFAULT (datetime('now'))
       )
     `);
-    console.log('[P2P] Table created');
+    console.log('[P2P] Presence table created');
 
-    // Enable sync
+    // Create peer_messages table for P2P messaging
+    // Drop first to ensure schema is correct (cr-sqlite is strict about schema for CRR)
+    await db.exec(`DROP TABLE IF EXISTS peer_messages`);
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS peer_messages (
+        id TEXT PRIMARY KEY NOT NULL,
+        from_peer TEXT,
+        to_peer TEXT,
+        content TEXT,
+        created_at TEXT,
+        read INTEGER DEFAULT 0
+      )
+    `);
+    console.log('[P2P] Messages table created');
+
+    // Enable sync for both tables
     await db.enableSync('presence');
+    await db.enableSync('peer_messages');
     console.log('[P2P] Sync enabled');
 
     // Listen for peer changes
-    db.on('peer-ready', (peerId) => {
+    db.on('peer-ready', async (peerId) => {
       console.log('[P2P] Peer ready:', peerId);
       peerCount = db.getPeers().length;
       console.log('[P2P] Connected peers:', db.getPeers());
       updatePeerDisplay();
+
+      // Track this peer in seen_peers
+      try {
+        await persistence.saveSeenPeer({ peerId });
+        console.log('[P2P] Saved seen peer:', peerId);
+      } catch (err) {
+        console.error('[P2P] Failed to save seen peer:', err);
+      }
     });
 
     db.on('peer-leave', (peerId) => {
@@ -92,6 +118,133 @@ function updatePeerDisplay() {
  */
 export function getPeerCount() {
   return peerCount;
+}
+
+/**
+ * Get this peer's node ID
+ */
+export function getNodeId() {
+  return db?.getNodeId() || null;
+}
+
+/**
+ * Get all connected peer IDs
+ */
+export function getConnectedPeers() {
+  return db?.getPeers() || [];
+}
+
+/**
+ * Send a message to a specific peer
+ */
+export async function sendToPeer(targetPeerId, content) {
+  if (!db) throw new Error('P2P not initialized');
+
+  const msgId = `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  const fromPeer = db.getNodeId();
+  const createdAt = new Date().toISOString();
+
+  await db.exec(`
+    INSERT INTO peer_messages (id, from_peer, to_peer, content, created_at)
+    VALUES ('${msgId}', '${fromPeer}', '${targetPeerId}', '${JSON.stringify(content).replace(/'/g, "''")}', '${createdAt}')
+  `);
+
+  console.log('[P2P] Message sent:', msgId, 'to:', targetPeerId, 'content:', content);
+  return msgId;
+}
+
+/**
+ * Convert query result rows to objects
+ */
+function rowsToObjects(result) {
+  if (!result || !result.columns || !result.rows) return [];
+  return result.rows.map(row => {
+    const obj = {};
+    result.columns.forEach((col, i) => {
+      obj[col] = row[i];
+    });
+    return obj;
+  });
+}
+
+/**
+ * Get all messages for this peer
+ */
+export async function getMyMessages() {
+  if (!db) return [];
+
+  const myId = db.getNodeId();
+  const result = await db.exec(`
+    SELECT * FROM peer_messages
+    WHERE to_peer = '${myId}'
+    ORDER BY created_at DESC
+  `);
+
+  return rowsToObjects(result);
+}
+
+/**
+ * Get unread messages for this peer
+ */
+export async function getUnreadMessages() {
+  if (!db) return [];
+
+  const myId = db.getNodeId();
+  console.log('[P2P] Checking messages for:', myId);
+
+  const result = await db.exec(`
+    SELECT * FROM peer_messages
+    WHERE to_peer = '${myId}' AND read = 0
+    ORDER BY created_at ASC
+  `);
+
+  const messages = rowsToObjects(result);
+  console.log('[P2P] Found unread messages:', messages.length, messages);
+
+  return messages;
+}
+
+/**
+ * Mark a message as read
+ */
+export async function markMessageRead(msgId) {
+  if (!db) return;
+
+  await db.exec(`UPDATE peer_messages SET read = 1 WHERE id = '${msgId}'`);
+  console.log('[P2P] Message marked read:', msgId);
+}
+
+/**
+ * Delete a message
+ */
+export async function deleteMessage(msgId) {
+  if (!db) return;
+
+  await db.exec(`DELETE FROM peer_messages WHERE id = '${msgId}'`);
+  console.log('[P2P] Message deleted:', msgId);
+}
+
+/**
+ * Clear all read messages for this peer
+ */
+export async function clearReadMessages() {
+  if (!db) return;
+
+  const myId = db.getNodeId();
+  await db.exec(`DELETE FROM peer_messages WHERE to_peer = '${myId}' AND read = 1`);
+  console.log('[P2P] Cleared read messages');
+}
+
+/**
+ * Debug: Get all messages in the table (regardless of recipient)
+ */
+export async function debugGetAllMessages() {
+  if (!db) return [];
+
+  const result = await db.exec(`SELECT * FROM peer_messages ORDER BY created_at DESC`);
+  const messages = rowsToObjects(result);
+  console.log('[P2P DEBUG] All messages in table:', messages);
+  return messages;
 }
 
 // Auto-initialize when module loads

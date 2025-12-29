@@ -6,7 +6,7 @@
 export class SlotPersistence {
   constructor() {
     this.dbName = 'scrapstack-slots';
-    this.dbVersion = 4;  // Bumped for compositions
+    this.dbVersion = 5;  // Bumped for seen_peers
     this.db = null;
   }
 
@@ -59,6 +59,12 @@ export class SlotPersistence {
         if (!db.objectStoreNames.contains('compositions')) {
           const compStore = db.createObjectStore('compositions', { keyPath: 'id' });
           compStore.createIndex('updatedAt', 'updatedAt', { unique: false });
+        }
+
+        // Store seen peers for P2P messaging
+        if (!db.objectStoreNames.contains('seen_peers')) {
+          const peersStore = db.createObjectStore('seen_peers', { keyPath: 'peerId' });
+          peersStore.createIndex('lastSeen', 'lastSeen', { unique: false });
         }
 
         console.log('IndexedDB schema created/upgraded');
@@ -462,6 +468,87 @@ export class SlotPersistence {
       const tx = this.db.transaction('compositions', 'readwrite');
       const store = tx.objectStore('compositions');
       const request = store.delete(id);
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  // ==================== SEEN PEERS ====================
+
+  /**
+   * Save or update a seen peer
+   */
+  async saveSeenPeer(peer) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('seen_peers', 'readwrite');
+      const store = tx.objectStore('seen_peers');
+
+      peer.lastSeen = new Date().toISOString();
+      const request = store.put(peer);
+
+      request.onsuccess = () => resolve(peer);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Get a seen peer by ID
+   */
+  async getSeenPeer(peerId) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('seen_peers', 'readonly');
+      const store = tx.objectStore('seen_peers');
+      const request = store.get(peerId);
+
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Get all seen peers, sorted by lastSeen descending
+   */
+  async getAllSeenPeers() {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('seen_peers', 'readonly');
+      const store = tx.objectStore('seen_peers');
+      const request = store.getAll();
+
+      request.onsuccess = () => {
+        const peers = request.result || [];
+        peers.sort((a, b) => new Date(b.lastSeen) - new Date(a.lastSeen));
+        resolve(peers);
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Update a peer's nickname
+   */
+  async updatePeerNickname(peerId, nickname) {
+    const peer = await this.getSeenPeer(peerId) || { peerId };
+    peer.nickname = nickname;
+    return this.saveSeenPeer(peer);
+  }
+
+  /**
+   * Delete a seen peer
+   */
+  async deleteSeenPeer(peerId) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('seen_peers', 'readwrite');
+      const store = tx.objectStore('seen_peers');
+      const request = store.delete(peerId);
 
       request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error);

@@ -645,6 +645,61 @@
       padding: 12px 16px;
       border-top: 1px solid #ddd;
     }
+
+    /* Peer block styles */
+    .peer-select {
+      flex: 1;
+      padding: 6px 10px;
+      font-size: 12px;
+      border: 1px solid rgba(0,0,0,0.2);
+      border-radius: 4px;
+      background: rgba(255,255,255,0.8);
+      min-width: 100px;
+    }
+
+    .peer-select:focus {
+      outline: none;
+      border-color: rgba(0,0,0,0.4);
+      background: white;
+    }
+
+    .terminal-line.unread {
+      background: rgba(189,147,249,0.1);
+      border-left: 2px solid #bd93f9;
+      padding-left: 6px;
+      margin-left: -6px;
+    }
+
+    .msg-from {
+      color: #888;
+      font-weight: 500;
+      margin-right: 4px;
+    }
+
+    /* Peer output block header */
+    .peer-output-block .block-header {
+      border-radius: 8px 8px 0 0;
+    }
+
+    /* Peer input block */
+    .peer-input-block .block-header {
+      border-radius: 8px 8px 0 0;
+    }
+
+    .peer-input-block .block-run-btn {
+      margin-left: auto;
+      margin-right: 8px;
+    }
+
+    .peer-input-block .block-run-btn.listening {
+      background: #27ae60;
+      animation: pulse-listen 2s infinite;
+    }
+
+    @keyframes pulse-listen {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
   </style>
 </head>
 <body>
@@ -652,8 +707,15 @@
   <div class="top-bar">
     <div class="top-bar-left">
       <h1>Composer</h1>
+      <span class="slot-title" id="peer-count">0 peers</span>
     </div>
     <div class="top-bar-right">
+      <button class="nav-btn" id="reset-all-btn" title="Reset all data (dev)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+        </svg>
+        Reset
+      </button>
       <button class="nav-btn" onclick="window.location.href='/'">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M19 12H5M12 19l-7-7 7-7"/>
@@ -712,6 +774,15 @@
     import { registerLanguage, switchLanguage, executeCode } from './shared/language-registry.js';
     import { lua } from './shared/languages/lua.js';
     import { clojure } from './shared/languages/clojure.js';
+    import {
+      db as p2pDb,
+      getNodeId,
+      getConnectedPeers,
+      sendToPeer,
+      getUnreadMessages,
+      markMessageRead,
+      clearReadMessages
+    } from './app.js';
 
     registerLanguage(lua);
     registerLanguage(clojure);
@@ -726,6 +797,10 @@
     let dragOffset = { x: 0, y: 0 };
     let connecting = null;
     let saveTimeout = null;
+
+    // P2P State
+    let seenPeers = [];
+    let peerMailbox = [];
 
     // DOM
     const els = {
@@ -749,6 +824,10 @@
       scripts = await persistence.getAllScripts();
       compositions = await persistence.getAllCompositions();
 
+      // Load P2P state
+      seenPeers = await persistence.getAllSeenPeers();
+      await refreshMailbox();
+
       renderScriptList();
       renderCompSelect();
 
@@ -759,6 +838,51 @@
       }
 
       setupEventListeners();
+
+      // Listen for P2P events
+      // p2pDb might not be ready yet, so retry
+      function setupP2PListeners() {
+        if (p2pDb) {
+          p2pDb.on('peer-ready', async () => {
+            await refreshSeenPeers();
+            renderScriptList();
+            renderCanvas();
+          });
+
+          p2pDb.on('sync', async () => {
+            console.log('[Composer] Sync event - refreshing mailbox');
+            await refreshMailbox();
+          });
+        } else {
+          setTimeout(setupP2PListeners, 500);
+        }
+      }
+      setupP2PListeners();
+    }
+
+    async function refreshMailbox() {
+      try {
+        peerMailbox = await getUnreadMessages();
+        // Refresh any peer_input blocks that are visible
+        const peerInputBlocks = document.querySelectorAll('[data-block-type="peer_input"]');
+        if (peerInputBlocks.length > 0) {
+          renderCanvas();
+        }
+
+        // Auto-process for any listening blocks
+        if (peerMailbox.length > 0 && currentComp) {
+          const listeningBlocks = currentComp.blocks.filter(b => b.type === 'peer_input' && b.listening);
+          for (const block of listeningBlocks) {
+            await processMailboxIfListening(block.id);
+          }
+        }
+      } catch (err) {
+        // P2P might not be ready yet
+      }
+    }
+
+    async function refreshSeenPeers() {
+      seenPeers = await persistence.getAllSeenPeers();
     }
 
     // ==================== SCRIPTS SIDEBAR ====================
@@ -801,6 +925,43 @@
       });
       outputItem.addEventListener('dragend', () => outputItem.classList.remove('dragging'));
       els.scriptList.appendChild(outputItem);
+
+      // P2P section
+      const p2pSection = document.createElement('div');
+      p2pSection.className = 'sidebar-section';
+      p2pSection.textContent = 'P2P';
+      els.scriptList.appendChild(p2pSection);
+
+      // Peer Output block
+      const peerOutputItem = document.createElement('div');
+      peerOutputItem.className = 'sidebar-item builtin';
+      peerOutputItem.draggable = true;
+      peerOutputItem.innerHTML = `
+        <span class="sidebar-icon">📡</span>
+        <span class="sidebar-name">Send to Peer</span>
+      `;
+      peerOutputItem.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('blockType', 'peer_output');
+        peerOutputItem.classList.add('dragging');
+      });
+      peerOutputItem.addEventListener('dragend', () => peerOutputItem.classList.remove('dragging'));
+      els.scriptList.appendChild(peerOutputItem);
+
+      // Peer Input block
+      const peerInputItem = document.createElement('div');
+      peerInputItem.className = 'sidebar-item builtin';
+      peerInputItem.draggable = true;
+      const unreadCount = peerMailbox.length;
+      peerInputItem.innerHTML = `
+        <span class="sidebar-icon">📬</span>
+        <span class="sidebar-name">Peer Mailbox${unreadCount > 0 ? ` (${unreadCount})` : ''}</span>
+      `;
+      peerInputItem.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('blockType', 'peer_input');
+        peerInputItem.classList.add('dragging');
+      });
+      peerInputItem.addEventListener('dragend', () => peerInputItem.classList.remove('dragging'));
+      els.scriptList.appendChild(peerInputItem);
 
       // Scripts by language
       if (scripts.length > 0) {
@@ -978,7 +1139,81 @@
           </div>
           <div class="block-terminal">${outputLines.length > 0 ? outputLines.map(l => `<div class="terminal-line">${escapeHtml(formatValue(l))}</div>`).join('') : '<div class="terminal-empty">No output yet</div>'}</div>
         `;
-      } else {
+      } else if (block.type === 'peer_output') {
+        // Peer Output block: input port + peer dropdown
+        el.classList.add('peer-output-block');
+        const headerColor = block.color || '#ffb86c';
+        const output = blockOutputs[block.id];
+        const outputClass = output?.error ? 'error' : output?.success ? 'success' : '';
+        const myNodeId = getNodeId();
+
+        // Build peer options from seenPeers, excluding self
+        const peerOptions = seenPeers
+          .filter(p => p.peerId !== myNodeId)
+          .map(p => `<option value="${p.peerId}" ${block.targetPeerId === p.peerId ? 'selected' : ''}>
+            ${escapeHtml(p.nickname || p.peerId.substring(0, 8) + '...')}
+          </option>`)
+          .join('');
+
+        el.innerHTML = `
+          <div class="block-actions">
+            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#ffb86c'}" title="Block color">
+            <button class="block-action-btn delete" data-action="delete" title="Delete">🗑️</button>
+          </div>
+          <div class="block-header" style="background: ${headerColor}">
+            <div class="block-port port-in" data-port="in" data-block="${block.id}" style="color: ${headerColor}"></div>
+            <span class="block-icon">📡</span>
+            <span class="block-name">Send to Peer</span>
+          </div>
+          <div class="block-body">
+            <select class="peer-select" data-action="select-peer">
+              <option value="">Select peer...</option>
+              ${peerOptions}
+            </select>
+            <button class="block-run-btn" data-action="send" title="Send">➤</button>
+          </div>
+          ${output ? `
+            <div class="block-io-info">
+              <div class="io-row">
+                <span class="io-label">status:</span>
+                <span class="io-value ${outputClass}">${escapeHtml(String(output.message || output.error || ''))}</span>
+              </div>
+            </div>
+          ` : ''}
+        `;
+      } else if (block.type === 'peer_input') {
+        // Peer Input block: output port + mailbox display
+        el.classList.add('peer-input-block', 'output-block');
+        const headerColor = block.color || '#bd93f9';
+        const unreadCount = peerMailbox.length;
+        const isListening = block.listening || false;
+
+        el.innerHTML = `
+          <div class="block-actions">
+            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#bd93f9'}" title="Block color">
+            <button class="block-action-btn" data-action="clear-mailbox" title="Clear read">🧹</button>
+            <button class="block-action-btn delete" data-action="delete" title="Delete">🗑️</button>
+          </div>
+          <div class="block-header" style="background: ${headerColor}">
+            <span class="block-icon">📬</span>
+            <span class="block-name">Peer Mailbox${unreadCount > 0 ? ` (${unreadCount})` : ''}</span>
+            <button class="block-run-btn ${isListening ? 'listening' : ''}" data-action="toggle-listen" title="${isListening ? 'Pause' : 'Listen'}">
+              ${isListening ? '⏸' : '▶'}
+            </button>
+            <div class="block-port port-out" data-port="out" data-block="${block.id}" style="color: ${headerColor}"></div>
+          </div>
+          <div class="block-terminal">${peerMailbox.length > 0 ?
+            peerMailbox.slice(0, 5).map(m => {
+              const sender = seenPeers.find(p => p.peerId === m.from_peer);
+              const senderName = sender?.nickname || m.from_peer?.substring(0, 8) + '...';
+              let content;
+              try { content = JSON.parse(m.content); } catch { content = m.content; }
+              return `<div class="terminal-line unread"><span class="msg-from">${escapeHtml(senderName)}:</span> ${escapeHtml(formatValue(content))}</div>`;
+            }).join('') :
+            '<div class="terminal-empty">No messages</div>'
+          }</div>
+        `;
+      } else if (block.type === 'script') {
         // Script block: both ports
         const script = scripts.find(s => s.id === block.scriptId);
         if (!script) return;
@@ -1077,6 +1312,8 @@
         block.scriptId = scriptId;
       } else if (type === 'input') {
         block.value = '';
+      } else if (type === 'peer_output') {
+        block.targetPeerId = null;
       }
 
       currentComp.blocks.push(block);
@@ -1275,7 +1512,66 @@
           log(`Output: (no input connected)`, 'info');
           blockEl?.classList.remove('running');
         }
-      } else {
+      } else if (block.type === 'peer_output') {
+        // Peer output block: send message to selected peer
+        const upstream = currentComp.connections.find(c => c.toBlock === blockId);
+        if (!upstream || !blockOutputs[upstream.fromBlock]) {
+          blockOutputs[blockId] = { error: 'No input connected', success: false };
+          log('Send failed: No input connected', 'error');
+          blockEl?.classList.remove('running');
+          blockEl?.classList.add('error');
+        } else if (!block.targetPeerId) {
+          blockOutputs[blockId] = { error: 'No peer selected', success: false };
+          log('Send failed: No peer selected', 'error');
+          blockEl?.classList.remove('running');
+          blockEl?.classList.add('error');
+        } else {
+          const value = blockOutputs[upstream.fromBlock].value;
+          try {
+            await sendToPeer(block.targetPeerId, value);
+            const targetPeer = seenPeers.find(p => p.peerId === block.targetPeerId);
+            const targetName = targetPeer?.nickname || block.targetPeerId.substring(0, 8) + '...';
+            blockOutputs[blockId] = { success: true, message: `Sent to ${targetName}`, value };
+            log(`Sent to ${targetName}: ${formatValue(value)}`, 'success');
+            blockEl?.classList.remove('running');
+            blockEl?.classList.add('success');
+          } catch (err) {
+            blockOutputs[blockId] = { error: err.message, success: false };
+            log(`Send error: ${err.message}`, 'error');
+            blockEl?.classList.remove('running');
+            blockEl?.classList.add('error');
+          }
+        }
+      } else if (block.type === 'peer_input') {
+        // Peer input block: read oldest unread message
+        if (peerMailbox.length === 0) {
+          blockOutputs[blockId] = { success: false, value: null, empty: true };
+          log('Mailbox empty', 'info');
+          blockEl?.classList.remove('running');
+        } else {
+          const msg = peerMailbox[0];
+          try {
+            await markMessageRead(msg.id);
+            let content;
+            try { content = JSON.parse(msg.content); } catch { content = msg.content; }
+            blockOutputs[blockId] = { success: true, value: content };
+
+            const sender = seenPeers.find(p => p.peerId === msg.from_peer);
+            const senderName = sender?.nickname || msg.from_peer?.substring(0, 8) + '...';
+            log(`Received from ${senderName}: ${formatValue(content)}`, 'success');
+            blockEl?.classList.remove('running');
+            blockEl?.classList.add('success');
+
+            // Refresh mailbox
+            await refreshMailbox();
+          } catch (err) {
+            blockOutputs[blockId] = { success: false, error: err.message };
+            log(`Receive error: ${err.message}`, 'error');
+            blockEl?.classList.remove('running');
+            blockEl?.classList.add('error');
+          }
+        }
+      } else if (block.type === 'script') {
         // Script block
         const script = scripts.find(s => s.id === block.scriptId);
         if (!script) return;
@@ -1319,6 +1615,47 @@
       const downstream = currentComp.connections.filter(c => c.fromBlock === blockId);
       for (const conn of downstream) {
         await runBlock(conn.toBlock);
+      }
+    }
+
+    /**
+     * Process mailbox messages for listening peer_input blocks
+     */
+    let processingMailbox = false;
+    async function processMailboxIfListening(blockId) {
+      if (processingMailbox) return; // Prevent reentrant calls
+
+      const block = currentComp.blocks.find(b => b.id === blockId);
+      if (!block || block.type !== 'peer_input' || !block.listening) return;
+      if (peerMailbox.length === 0) return;
+
+      processingMailbox = true;
+      try {
+        // Process one message at a time
+        const msg = peerMailbox[0];
+        await markMessageRead(msg.id);
+        let content;
+        try { content = JSON.parse(msg.content); } catch { content = msg.content; }
+        blockOutputs[blockId] = { success: true, value: content };
+
+        const sender = seenPeers.find(p => p.peerId === msg.from_peer);
+        const senderName = sender?.nickname || msg.from_peer?.substring(0, 8) + '...';
+        log(`Received from ${senderName}: ${formatValue(content)}`, 'success');
+
+        // Remove from local mailbox
+        peerMailbox.shift();
+
+        // Chain downstream
+        const downstream = currentComp.connections.filter(c => c.fromBlock === blockId);
+        for (const conn of downstream) {
+          await runBlock(conn.toBlock);
+        }
+
+        renderCanvas();
+      } catch (err) {
+        log(`Receive error: ${err.message}`, 'error');
+      } finally {
+        processingMailbox = false;
       }
     }
 
@@ -1370,6 +1707,31 @@
       els.deleteCompBtn.addEventListener('click', deleteComposition);
       els.clearOutput.addEventListener('click', clearLog);
 
+      // Dev reset button
+      document.getElementById('reset-all-btn').addEventListener('click', async () => {
+        if (!confirm('Reset ALL data? This will delete all scripts, compositions, seen peers, and messages.')) return;
+
+        try {
+          // Delete both IndexedDB databases
+          const dbs = ['scrapstack-slots', 'scrapstack-presence'];
+          for (const dbName of dbs) {
+            await new Promise((resolve, reject) => {
+              const req = indexedDB.deleteDatabase(dbName);
+              req.onsuccess = () => resolve();
+              req.onerror = () => reject(req.error);
+              req.onblocked = () => {
+                console.warn(`Database ${dbName} delete blocked`);
+                resolve();
+              };
+            });
+          }
+          log('All data reset. Reloading...', 'success');
+          setTimeout(() => window.location.reload(), 500);
+        } catch (err) {
+          log(`Reset error: ${err.message}`, 'error');
+        }
+      });
+
       // Canvas drop
       els.canvas.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -1391,7 +1753,7 @@
         const x = e.clientX - rect.left - 70;
         const y = e.clientY - rect.top - 30;
 
-        if (blockType === 'input' || blockType === 'output') {
+        if (blockType === 'input' || blockType === 'output' || blockType === 'peer_output' || blockType === 'peer_input') {
           addBlock(blockType, Math.max(0, x), Math.max(0, y));
         } else if (scriptId) {
           addBlock('script', Math.max(0, x), Math.max(0, y), scriptId);
@@ -1418,6 +1780,29 @@
           }
         } else if (action === 'run') {
           runBlock(blockId);
+        } else if (action === 'send') {
+          // Peer output send
+          runBlock(blockId);
+        } else if (action === 'toggle-listen') {
+          // Toggle mailbox listening state
+          const block = currentComp.blocks.find(b => b.id === blockId);
+          if (block && block.type === 'peer_input') {
+            block.listening = !block.listening;
+            debouncedSave();
+            renderCanvas();
+            if (block.listening) {
+              log('Mailbox listening...', 'info');
+              processMailboxIfListening(blockId);
+            } else {
+              log('Mailbox paused', 'info');
+            }
+          }
+        } else if (action === 'clear-mailbox') {
+          // Clear read messages
+          clearReadMessages().then(() => {
+            refreshMailbox();
+            log('Cleared read messages', 'info');
+          });
         }
       });
 
@@ -1458,7 +1843,7 @@
         }
       });
 
-      // Input block value changes and color picker
+      // Input block value changes, color picker, and peer select
       els.blocksContainer.addEventListener('input', (e) => {
         const blockEl = e.target.closest('.block');
         if (!blockEl) return;
@@ -1489,6 +1874,20 @@
           const blockEl = e.target.closest('.block');
           if (blockEl) {
             runBlock(blockEl.dataset.blockId);
+          }
+        }
+      });
+
+      // Peer select dropdown change
+      els.blocksContainer.addEventListener('change', (e) => {
+        if (e.target.dataset.action === 'select-peer') {
+          const blockEl = e.target.closest('.block');
+          if (!blockEl) return;
+          const blockId = blockEl.dataset.blockId;
+          const block = currentComp.blocks.find(b => b.id === blockId);
+          if (block && block.type === 'peer_output') {
+            block.targetPeerId = e.target.value || null;
+            debouncedSave();
           }
         }
       });
@@ -1557,7 +1956,7 @@
 
       // Keyboard
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (e.key === 'Delete') {
           if (selectedBlock && document.activeElement.tagName !== 'INPUT') {
             deleteBlock(selectedBlock);
             selectedBlock = null;
