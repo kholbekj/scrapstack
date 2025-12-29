@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ScrapStack - Slot-Based Learning</title>
   <link rel="stylesheet" href="shared/styles.css">
+  <!-- Language runtimes for scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/scittle@0.7.30/dist/scittle.js"></script>
   <script type="importmap">
   {
     "imports": {
@@ -87,6 +90,212 @@
       background: #f5f5f5;
       border-color: #ccc;
     }
+
+    /* Tab system */
+    .main-tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 24px;
+      border-bottom: 2px solid #ddd;
+    }
+
+    .main-tab {
+      background: none;
+      border: none;
+      padding: 12px 24px;
+      font-size: 15px;
+      font-weight: 500;
+      color: #666;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: color 0.2s, border-color 0.2s;
+    }
+
+    .main-tab:hover {
+      color: #333;
+    }
+
+    .main-tab.active {
+      color: #4a90e2;
+      border-bottom-color: #4a90e2;
+    }
+
+    /* Scripts section */
+    .scripts-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .script-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      margin-bottom: 40px;
+    }
+
+    .script-card {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .script-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .script-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .script-language-badge {
+      font-family: monospace;
+      font-size: 14px;
+      color: #4a90e2;
+    }
+
+    .script-updated {
+      font-size: 12px;
+      color: #888;
+    }
+
+    .script-card h3 {
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+
+    .script-preview {
+      font-family: monospace;
+      font-size: 12px;
+      color: #888;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 0;
+    }
+
+    /* Script editor */
+    .script-editor-header {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .script-name-input {
+      flex: 1;
+      min-width: 200px;
+      padding: 10px 14px;
+      font-size: 16px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+
+    .script-language-select {
+      padding: 10px 14px;
+      font-size: 14px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background: white;
+    }
+
+    .script-input-section {
+      margin-bottom: 16px;
+    }
+
+    .script-input-section label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+      color: #666;
+    }
+
+    .script-input-field {
+      width: 100%;
+      padding: 12px 14px;
+      font-family: monospace;
+      font-size: 14px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+
+    .script-code-section {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .script-code-editor {
+      width: 100%;
+      min-height: 300px;
+      padding: 16px;
+      font-family: 'Courier New', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      border: none;
+      resize: vertical;
+      box-sizing: border-box;
+    }
+
+    .script-output-section {
+      background: #1e1e1e;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 16px;
+    }
+
+    .script-output-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 16px;
+      background: #2d2d2d;
+      border-bottom: 1px solid #3d3d3d;
+    }
+
+    .script-output-header span {
+      color: #888;
+      font-size: 13px;
+    }
+
+    .script-output {
+      padding: 16px;
+      min-height: 100px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 13px;
+      color: #d4d4d4;
+      white-space: pre-wrap;
+    }
+
+    .script-output .log { color: #d4d4d4; }
+    .script-output .error { color: #f44747; }
+    .script-output .success { color: #4ec9b0; }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #888;
+    }
+
+    .empty-state h3 {
+      margin-bottom: 8px;
+      color: #666;
+    }
   </style>
 </head>
 <body style="overflow: auto;">
@@ -104,8 +313,16 @@
 
   <!-- Landing Container -->
   <div class="landing-container">
-    <!-- Language Selection (shown when no language selected) -->
-    <div id="language-selection">
+    <!-- Main Tabs -->
+    <div class="main-tabs" id="main-tabs">
+      <button class="main-tab active" data-tab="lessons">Lessons</button>
+      <button class="main-tab" data-tab="scripts">Scripts</button>
+    </div>
+
+    <!-- Lessons Tab Content -->
+    <div id="lessons-tab">
+      <!-- Language Selection (shown when no language selected) -->
+      <div id="language-selection">
       <div class="landing-header">
         <h1>Welcome to ScrapStack</h1>
         <p>Choose a language to start your coding journey</p>
@@ -132,19 +349,83 @@
         <!-- Slot cards will be populated here -->
       </div>
     </div>
+    </div><!-- End lessons-tab -->
+
+    <!-- Scripts Tab Content -->
+    <div id="scripts-tab" style="display: none;">
+      <!-- Script List View -->
+      <div id="script-list-view">
+        <div class="scripts-header">
+          <h2>My Scripts</h2>
+          <button class="btn-primary" id="new-script-btn">+ New Script</button>
+        </div>
+        <div class="script-list" id="script-list">
+          <!-- Script cards populated by JS -->
+        </div>
+        <div class="empty-state" id="scripts-empty-state" style="display: none;">
+          <h3>No scripts yet</h3>
+          <p>Create your first script to get started</p>
+        </div>
+      </div>
+
+      <!-- Script Editor View -->
+      <div id="script-editor-view" style="display: none;">
+        <div class="script-editor-header">
+          <input type="text" id="script-name" class="script-name-input" placeholder="Script name">
+          <select id="script-language" class="script-language-select">
+            <!-- Languages populated by JS -->
+          </select>
+          <button class="btn-secondary" id="back-to-scripts">Back to List</button>
+          <button class="btn-danger" id="delete-script-btn">Delete</button>
+        </div>
+
+        <div class="script-input-section">
+          <label for="script-input">Input (becomes <code>input</code> variable):</label>
+          <input type="text" id="script-input" class="script-input-field" placeholder="Enter input value...">
+        </div>
+
+        <div class="script-code-section">
+          <textarea id="script-code" class="script-code-editor" spellcheck="false"></textarea>
+        </div>
+
+        <button class="btn-primary" id="run-script-btn">Run Script</button>
+
+        <div class="script-output-section">
+          <div class="script-output-header">
+            <span>Output</span>
+            <button class="btn-secondary btn-small" id="clear-output-btn">Clear</button>
+          </div>
+          <div id="script-output" class="script-output"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module">
     import { getLanguages, getSlotsForLanguage, getTotalSlots, getLanguage } from './slot-config.js';
     import { persistence } from './slot-persistence.js';
-    import { SlotEngine } from './slot-engine.js';
+    import { registerLanguage, switchLanguage, executeCode } from './shared/language-registry.js';
+    import { lua } from './shared/languages/lua.js';
+    import { clojure } from './shared/languages/clojure.js';
     import './app.js';
+
+    // Register language runtimes
+    registerLanguage(lua);
+    registerLanguage(clojure);
 
     // State
     let selectedLanguage = null;
+    let currentTab = 'lessons';
+    let currentScript = null;
+    let saveTimeout = null;
 
     // DOM Elements
     const elements = {
+      // Tabs
+      mainTabs: document.getElementById('main-tabs'),
+      lessonsTab: document.getElementById('lessons-tab'),
+      scriptsTab: document.getElementById('scripts-tab'),
+      // Lessons
       languageSelection: document.getElementById('language-selection'),
       languagePicker: document.getElementById('language-picker'),
       slotSection: document.getElementById('slot-section'),
@@ -154,10 +435,26 @@
       progressFill: document.getElementById('progress-fill'),
       progressText: document.getElementById('progress-text'),
       resetProgressBtn: document.getElementById('reset-progress-btn'),
-      currentLanguage: document.getElementById('current-language')
+      currentLanguage: document.getElementById('current-language'),
+      // Scripts
+      scriptListView: document.getElementById('script-list-view'),
+      scriptEditorView: document.getElementById('script-editor-view'),
+      scriptList: document.getElementById('script-list'),
+      scriptsEmptyState: document.getElementById('scripts-empty-state'),
+      newScriptBtn: document.getElementById('new-script-btn'),
+      scriptName: document.getElementById('script-name'),
+      scriptLanguage: document.getElementById('script-language'),
+      backToScripts: document.getElementById('back-to-scripts'),
+      deleteScriptBtn: document.getElementById('delete-script-btn'),
+      scriptInput: document.getElementById('script-input'),
+      scriptCode: document.getElementById('script-code'),
+      runScriptBtn: document.getElementById('run-script-btn'),
+      scriptOutput: document.getElementById('script-output'),
+      clearOutputBtn: document.getElementById('clear-output-btn')
     };
 
-    // Initialize
+    // ==================== INITIALIZATION ====================
+
     async function init() {
       try {
         await persistence.init();
@@ -167,6 +464,7 @@
 
         // Render language picker
         renderLanguagePicker();
+        populateLanguageSelect();
 
         if (selectedLanguage) {
           showSlotSection();
@@ -181,6 +479,31 @@
         alert(`Error initializing app: ${err.message}`);
       }
     }
+
+    // ==================== TAB SWITCHING ====================
+
+    function switchTab(tab) {
+      currentTab = tab;
+
+      // Update tab buttons
+      elements.mainTabs.querySelectorAll('.main-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+
+      // Show/hide tab content
+      elements.lessonsTab.style.display = tab === 'lessons' ? 'block' : 'none';
+      elements.scriptsTab.style.display = tab === 'scripts' ? 'block' : 'none';
+
+      // Update top bar visibility
+      elements.resetProgressBtn.style.display = tab === 'lessons' && selectedLanguage ? 'block' : 'none';
+
+      // Load scripts when switching to scripts tab
+      if (tab === 'scripts') {
+        showScriptList();
+      }
+    }
+
+    // ==================== LESSONS TAB ====================
 
     function renderLanguagePicker() {
       const languages = getLanguages();
@@ -218,13 +541,12 @@
     async function showSlotSection() {
       elements.languageSelection.style.display = 'none';
       elements.slotSection.style.display = 'block';
-      elements.resetProgressBtn.style.display = 'block';
+      elements.resetProgressBtn.style.display = currentTab === 'lessons' ? 'block' : 'none';
 
       const lang = getLanguage(selectedLanguage);
       elements.languageTitle.innerHTML = `<span>${lang.icon}</span> ${lang.displayName} Track`;
       elements.currentLanguage.textContent = lang.displayName;
 
-      // Get completed slots and render
       const completedSlots = await persistence.getCompletedSlots(selectedLanguage);
       const totalSlots = getTotalSlots(selectedLanguage);
 
@@ -266,7 +588,216 @@
       elements.progressText.textContent = `${completed} of ${total} completed`;
     }
 
+    // ==================== SCRIPTS TAB ====================
+
+    function populateLanguageSelect() {
+      const languages = getLanguages();
+      elements.scriptLanguage.innerHTML = languages
+        .map(lang => `<option value="${lang.name}">${lang.displayName}</option>`)
+        .join('');
+    }
+
+    async function showScriptList() {
+      elements.scriptListView.style.display = 'block';
+      elements.scriptEditorView.style.display = 'none';
+      currentScript = null;
+
+      const scripts = await persistence.getAllScripts();
+      renderScriptList(scripts);
+    }
+
+    function renderScriptList(scripts) {
+      elements.scriptList.innerHTML = '';
+
+      if (scripts.length === 0) {
+        elements.scriptsEmptyState.style.display = 'block';
+        return;
+      }
+
+      elements.scriptsEmptyState.style.display = 'none';
+
+      scripts.forEach(script => {
+        const lang = getLanguage(script.language);
+        const card = document.createElement('div');
+        card.className = 'script-card';
+        card.dataset.scriptId = script.id;
+
+        const preview = script.code.split('\n')[0].substring(0, 50) || '(empty)';
+        const timeAgo = formatTimeAgo(new Date(script.updatedAt));
+
+        card.innerHTML = `
+          <div class="script-card-header">
+            <span class="script-language-badge">${lang?.icon || script.language}</span>
+            <span class="script-updated">${timeAgo}</span>
+          </div>
+          <h3>${script.name || 'Untitled'}</h3>
+          <p class="script-preview">${escapeHtml(preview)}</p>
+        `;
+
+        card.addEventListener('click', () => openScript(script.id));
+        elements.scriptList.appendChild(card);
+      });
+    }
+
+    async function createNewScript() {
+      const languages = getLanguages();
+      const defaultLang = languages[0]?.name || 'clojure';
+
+      const script = {
+        name: 'Untitled Script',
+        language: defaultLang,
+        code: getStarterCode(defaultLang)
+      };
+
+      const saved = await persistence.saveScript(script);
+      openScript(saved.id);
+    }
+
+    async function openScript(id) {
+      const script = await persistence.getScript(id);
+      if (!script) return;
+
+      currentScript = script;
+
+      elements.scriptListView.style.display = 'none';
+      elements.scriptEditorView.style.display = 'block';
+
+      elements.scriptName.value = script.name || '';
+      elements.scriptLanguage.value = script.language;
+      elements.scriptCode.value = script.code || '';
+      elements.scriptInput.value = '';
+      elements.scriptOutput.innerHTML = '';
+    }
+
+    async function saveCurrentScript() {
+      if (!currentScript) return;
+
+      currentScript.name = elements.scriptName.value;
+      currentScript.language = elements.scriptLanguage.value;
+      currentScript.code = elements.scriptCode.value;
+
+      await persistence.saveScript(currentScript);
+    }
+
+    function debouncedSave() {
+      if (saveTimeout) clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(() => saveCurrentScript(), 1000);
+    }
+
+    async function deleteCurrentScript() {
+      if (!currentScript) return;
+
+      if (confirm(`Delete "${currentScript.name || 'Untitled'}"?`)) {
+        await persistence.deleteScript(currentScript.id);
+        showScriptList();
+      }
+    }
+
+    // ==================== SCRIPT EXECUTION ====================
+
+    async function runScript() {
+      if (!currentScript) return;
+
+      // Save before running
+      await saveCurrentScript();
+
+      elements.runScriptBtn.disabled = true;
+      elements.runScriptBtn.textContent = 'Running...';
+      elements.scriptOutput.innerHTML = '';
+
+      const inputText = elements.scriptInput.value;
+
+      // Parse input: try JSON, fallback to string
+      let parsedInput;
+      try {
+        parsedInput = JSON.parse(inputText);
+      } catch {
+        parsedInput = inputText;
+      }
+
+      try {
+        // Initialize language runtime
+        await switchLanguage(currentScript.language, (msg) => {
+          appendOutput(msg, 'log');
+        });
+
+        // Execute code
+        const result = await executeCode(currentScript.code, { input: parsedInput });
+
+        if (result.success) {
+          appendOutput(`=> ${formatOutput(result.output)}`, 'success');
+        } else {
+          appendOutput(`Error: ${result.error}`, 'error');
+        }
+      } catch (err) {
+        appendOutput(`Error: ${err.message}`, 'error');
+      } finally {
+        elements.runScriptBtn.disabled = false;
+        elements.runScriptBtn.textContent = 'Run Script';
+      }
+    }
+
+    function appendOutput(text, type = 'log') {
+      const line = document.createElement('div');
+      line.className = type;
+      line.textContent = text;
+      elements.scriptOutput.appendChild(line);
+      elements.scriptOutput.scrollTop = elements.scriptOutput.scrollHeight;
+    }
+
+    function clearOutput() {
+      elements.scriptOutput.innerHTML = '';
+    }
+
+    // ==================== HELPERS ====================
+
+    function getStarterCode(language) {
+      const starters = {
+        clojure: '; Your code here\ninput',
+        lua: '-- Your code here\nreturn input'
+      };
+      return starters[language] || '';
+    }
+
+    function formatOutput(value) {
+      if (value === null) return 'nil';
+      if (value === undefined) return 'undefined';
+      if (typeof value === 'string') return `"${value}"`;
+      if (Array.isArray(value)) return `[${value.map(formatOutput).join(', ')}]`;
+      if (typeof value === 'object') return JSON.stringify(value);
+      return String(value);
+    }
+
+    function formatTimeAgo(date) {
+      const now = new Date();
+      const diffMs = now - date;
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMs / 3600000);
+      const diffDays = Math.floor(diffMs / 86400000);
+
+      if (diffMins < 1) return 'just now';
+      if (diffMins < 60) return `${diffMins}m ago`;
+      if (diffHours < 24) return `${diffHours}h ago`;
+      if (diffDays < 7) return `${diffDays}d ago`;
+      return date.toLocaleDateString();
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // ==================== EVENT LISTENERS ====================
+
     function setupEventListeners() {
+      // Tab switching
+      elements.mainTabs.addEventListener('click', (e) => {
+        const tab = e.target.closest('.main-tab');
+        if (tab) switchTab(tab.dataset.tab);
+      });
+
+      // Lessons tab
       elements.changeLanguageBtn.addEventListener('click', () => {
         showLanguageSelection();
       });
@@ -283,6 +814,35 @@
             console.error('Reset error:', err);
             alert(`Error resetting progress: ${err.message}`);
           }
+        }
+      });
+
+      // Scripts tab
+      elements.newScriptBtn.addEventListener('click', createNewScript);
+      elements.backToScripts.addEventListener('click', showScriptList);
+      elements.deleteScriptBtn.addEventListener('click', deleteCurrentScript);
+      elements.runScriptBtn.addEventListener('click', runScript);
+      elements.clearOutputBtn.addEventListener('click', clearOutput);
+
+      // Auto-save on changes
+      elements.scriptName.addEventListener('input', debouncedSave);
+      elements.scriptLanguage.addEventListener('change', () => {
+        if (currentScript) {
+          // Update starter code if code is empty or matches old starter
+          const oldStarter = getStarterCode(currentScript.language);
+          if (!currentScript.code || currentScript.code === oldStarter) {
+            elements.scriptCode.value = getStarterCode(elements.scriptLanguage.value);
+          }
+        }
+        debouncedSave();
+      });
+      elements.scriptCode.addEventListener('input', debouncedSave);
+
+      // Keyboard shortcut: Cmd/Ctrl + Enter to run
+      elements.scriptCode.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          runScript();
         }
       });
     }

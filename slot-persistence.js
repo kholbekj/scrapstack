@@ -6,7 +6,7 @@
 export class SlotPersistence {
   constructor() {
     this.dbName = 'scrapstack-slots';
-    this.dbVersion = 2;  // Bumped for language support
+    this.dbVersion = 3;  // Bumped for user scripts
     this.db = null;
   }
 
@@ -46,6 +46,13 @@ export class SlotPersistence {
         // Store user preferences (selected language, etc.)
         if (!db.objectStoreNames.contains('preferences')) {
           db.createObjectStore('preferences', { keyPath: 'key' });
+        }
+
+        // Store user scripts
+        if (!db.objectStoreNames.contains('user_scripts')) {
+          const scriptsStore = db.createObjectStore('user_scripts', { keyPath: 'id' });
+          scriptsStore.createIndex('language', 'language', { unique: false });
+          scriptsStore.createIndex('updatedAt', 'updatedAt', { unique: false });
         }
 
         console.log('IndexedDB schema created/upgraded');
@@ -269,6 +276,106 @@ export class SlotPersistence {
 
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  /**
+   * Generate a unique script ID
+   */
+  _generateScriptId() {
+    return `script_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  /**
+   * Save a new script or update existing
+   */
+  async saveScript(script) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('user_scripts', 'readwrite');
+      const store = tx.objectStore('user_scripts');
+
+      // Ensure ID and timestamps
+      if (!script.id) {
+        script.id = this._generateScriptId();
+        script.createdAt = new Date().toISOString();
+      }
+      script.updatedAt = new Date().toISOString();
+
+      const request = store.put(script);
+      request.onsuccess = () => resolve(script);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Get a script by ID
+   */
+  async getScript(id) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('user_scripts', 'readonly');
+      const store = tx.objectStore('user_scripts');
+      const request = store.get(id);
+
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Get all scripts, sorted by updatedAt desc
+   */
+  async getAllScripts() {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('user_scripts', 'readonly');
+      const store = tx.objectStore('user_scripts');
+      const request = store.getAll();
+
+      request.onsuccess = () => {
+        const scripts = request.result || [];
+        // Sort by updatedAt descending (most recent first)
+        scripts.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+        resolve(scripts);
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Update a script partially (code, name, or language)
+   */
+  async updateScript(id, updates) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    const script = await this.getScript(id);
+    if (!script) throw new Error('Script not found');
+
+    // Apply updates
+    if (updates.code !== undefined) script.code = updates.code;
+    if (updates.name !== undefined) script.name = updates.name;
+    if (updates.language !== undefined) script.language = updates.language;
+
+    return this.saveScript(script);
+  }
+
+  /**
+   * Delete a script by ID
+   */
+  async deleteScript(id) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('user_scripts', 'readwrite');
+      const store = tx.objectStore('user_scripts');
+      const request = store.delete(id);
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
     });
   }
 }
