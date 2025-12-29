@@ -50,10 +50,12 @@ export const clojure = {
       window.__scrapstack_log = logFn;
 
       // Wrap user code with context definitions and log function
+      // Force realization of lazy sequences and convert to JS before returning
       const wrappedCode = `
         (def log (fn [& args] (js/window.__scrapstack_log.apply nil (clj->js args))))
         ${contextDefs}
-        ${code}
+        (let [__result__ (do ${code})]
+          (clj->js (if (seq? __result__) (vec __result__) __result__)))
       `;
 
       // Evaluate using Scittle
