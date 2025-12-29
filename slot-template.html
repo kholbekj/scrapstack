@@ -12,6 +12,8 @@
     }
   }
   </script>
+  <!-- Markdown renderer -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
   <!-- Language runtimes -->
   <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/scittle@0.7.30/dist/scittle.js"></script>
@@ -33,15 +35,19 @@
 
   <!-- Main Container -->
   <div class="main-container">
-    <!-- Challenge Info Sidebar -->
+    <!-- Lesson & Challenge Sidebar -->
     <div class="sidebar">
-      <div class="challenge-info">
-        <h2 id="challenge-title">Challenge</h2>
-        <p id="challenge-description">Loading...</p>
+      <!-- Lesson Content -->
+      <div class="lesson-content" id="lesson-content">
+        <!-- Markdown lesson will be rendered here -->
+      </div>
 
+      <!-- Challenge Info -->
+      <div class="challenge-info">
+        <h3>Challenge</h3>
         <div class="difficulty-badge" id="difficulty-badge">Beginner</div>
 
-        <h3>Test Cases</h3>
+        <h4>Test Cases</h4>
         <div id="test-cases-list" class="test-cases-list">
           <!-- Test cases will be populated here -->
         </div>
@@ -100,8 +106,7 @@
     // DOM Elements
     const elements = {
       slotTitle: document.getElementById('slot-title'),
-      challengeTitle: document.getElementById('challenge-title'),
-      challengeDescription: document.getElementById('challenge-description'),
+      lessonContent: document.getElementById('lesson-content'),
       difficultyBadge: document.getElementById('difficulty-badge'),
       testCasesList: document.getElementById('test-cases-list'),
       runBtn: document.getElementById('run-btn'),
@@ -189,8 +194,14 @@
     function displaySlotInfo() {
       const lang = getLanguage(currentLanguage);
       elements.slotTitle.textContent = `${lang.icon} Slot ${currentSlot.id}: ${currentSlot.title}`;
-      elements.challengeTitle.textContent = currentSlot.title;
-      elements.challengeDescription.textContent = currentSlot.description;
+
+      // Render lesson markdown
+      if (currentSlot.lesson) {
+        elements.lessonContent.innerHTML = marked.parse(currentSlot.lesson);
+      } else {
+        elements.lessonContent.innerHTML = `<h2>${currentSlot.title}</h2><p>${currentSlot.description}</p>`;
+      }
+
       elements.difficultyBadge.textContent = currentSlot.difficulty || 'beginner';
       elements.hintText.textContent = currentSlot.hint || 'No hint available';
       elements.editorInfo.textContent = slotEngine.getLanguageDisplayName();
