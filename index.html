@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScrapStack - Slot-Based Learning</title>
+  <link rel="stylesheet" href="shared/styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "@drifting-ink/ledger": "https://esm.sh/@drifting-ink/ledger"
+    }
+  }
+  </script>
+</head>
+<body style="overflow: auto;">
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <h1>ScrapStack</h1>
+      <span class="slot-title">Coding Challenges</span>
+      <span class="slot-title" id="peer-count">0 peers connected</span>
+    </div>
+    <div class="top-bar-right">
+      <button class="btn-secondary" id="reset-progress-btn">Reset Progress</button>
+    </div>
+  </div>
+
+  <!-- Landing Container -->
+  <div class="landing-container">
+    <div class="landing-header">
+      <h1>Welcome to ScrapStack</h1>
+      <p>Master coding through interactive challenges. Write Lua code to solve each slot!</p>
+
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+      </div>
+      <div class="progress-text" id="progress-text">0 of 5 completed</div>
+    </div>
+
+    <div class="slot-grid" id="slot-grid">
+      <!-- Slot cards will be populated here -->
+    </div>
+  </div>
+
+  <script type="module">
+    import { SLOTS, getTotalSlots } from './slot-config.js';
+    import { persistence } from './slot-persistence.js';
+    import './app.js';
+
+    // DOM Elements
+    const elements = {
+      slotGrid: document.getElementById('slot-grid'),
+      progressFill: document.getElementById('progress-fill'),
+      progressText: document.getElementById('progress-text'),
+      resetProgressBtn: document.getElementById('reset-progress-btn')
+    };
+
+    // Initialize
+    async function init() {
+      try {
+        // Initialize persistence
+        await persistence.init();
+
+        // Get completed slots
+        const completedSlots = await persistence.getCompletedSlots();
+
+        // Update progress
+        updateProgress(completedSlots.length, getTotalSlots());
+
+        // Render slot grid
+        renderSlotGrid(completedSlots);
+
+        // Setup event listeners
+        setupEventListeners();
+
+      } catch (err) {
+        console.error('Initialization error:', err);
+        alert(`Error initializing app: ${err.message}`);
+      }
+    }
+
+    function renderSlotGrid(completedSlots) {
+      elements.slotGrid.innerHTML = '';
+
+      SLOTS.forEach(slot => {
+        const isCompleted = completedSlots.includes(slot.id);
+
+        const card = document.createElement('a');
+        card.href = `slot-template?slot=${slot.id}`;
+        card.className = `slot-card${isCompleted ? ' completed' : ''}`;
+
+        card.innerHTML = `
+          <div class="slot-card-header">
+            <span class="slot-number">Slot ${slot.id}</span>
+            ${isCompleted ? '<span class="completion-badge">✓</span>' : ''}
+          </div>
+          <h3>${slot.title}</h3>
+          <p>${slot.description}</p>
+          <div class="slot-card-footer">
+            <span class="difficulty-badge ${slot.difficulty}">${slot.difficulty || 'beginner'}</span>
+            ${(slot.tags || []).map(tag => `<span class="tag">${tag}</span>`).join('')}
+          </div>
+        `;
+
+        elements.slotGrid.appendChild(card);
+      });
+    }
+
+    function updateProgress(completed, total) {
+      const percentage = total > 0 ? (completed / total) * 100 : 0;
+
+      elements.progressFill.style.width = `${percentage}%`;
+      elements.progressText.textContent = `${completed} of ${total} completed`;
+    }
+
+    function setupEventListeners() {
+      elements.resetProgressBtn.addEventListener('click', async () => {
+        if (confirm('Are you sure you want to reset all progress? This will clear all saved code and completion status.')) {
+          try {
+            await persistence.clearAll();
+
+            // Refresh the page
+            window.location.reload();
+          } catch (err) {
+            console.error('Reset error:', err);
+            alert(`Error resetting progress: ${err.message}`);
+          }
+        }
+      });
+    }
+
+    // Start the app
+    init();
+  </script>
+</body>
+</html>

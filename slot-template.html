@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScrapStack Slot</title>
+  <link rel="stylesheet" href="shared/styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "@drifting-ink/ledger": "https://esm.sh/@drifting-ink/ledger"
+    }
+  }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js"></script>
+</head>
+<body>
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <h1>ScrapStack</h1>
+      <span class="slot-title" id="slot-title">Loading...</span>
+      <span class="slot-title" id="peer-count">0 peers connected</span>
+    </div>
+    <div class="top-bar-right">
+      <button class="btn-secondary" id="prev-btn">← Prev</button>
+      <button class="btn-secondary" id="next-btn">Next →</button>
+      <a href="/" class="btn-secondary">Slot List</a>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="main-container">
+    <!-- Challenge Info Sidebar -->
+    <div class="sidebar">
+      <div class="challenge-info">
+        <h2 id="challenge-title">Challenge</h2>
+        <p id="challenge-description">Loading...</p>
+
+        <div class="difficulty-badge" id="difficulty-badge">Beginner</div>
+
+        <h3>Test Cases</h3>
+        <div id="test-cases-list" class="test-cases-list">
+          <!-- Test cases will be populated here -->
+        </div>
+
+        <button class="btn-primary btn-large" id="run-btn">▶ Run Code</button>
+
+        <div class="status-display" id="status-display">
+          <span class="status-icon">○</span>
+          <span class="status-text">Not attempted</span>
+        </div>
+
+        <button class="btn-secondary btn-hint" id="hint-btn">💡 Show Hint</button>
+        <div class="hint-text" id="hint-text" style="display: none;"></div>
+      </div>
+    </div>
+
+    <!-- Code Editor -->
+    <div class="editor-section">
+      <div class="editor-header">
+        <span>Code Editor</span>
+        <span class="editor-info" id="editor-info">Lua</span>
+      </div>
+      <textarea id="code-editor" class="code-editor" spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <!-- Console Output -->
+  <div class="console-panel">
+    <div class="console-header">
+      <span>Console Output</span>
+      <button class="btn-secondary btn-small" id="clear-console">Clear</button>
+    </div>
+    <div id="console-output" class="console-content"></div>
+  </div>
+
+  <script type="module">
+    import { getSlot, getNextSlotId, getPreviousSlotId } from './slot-config.js';
+    import { SlotEngine } from './slot-engine.js';
+    import { persistence } from './slot-persistence.js';
+    import './app.js';
+
+    // Global state
+    let currentSlot = null;
+    let slotEngine = null;
+    let currentSlotId = null;
+    let saveTimeout = null;
+
+    // DOM Elements
+    const elements = {
+      slotTitle: document.getElementById('slot-title'),
+      challengeTitle: document.getElementById('challenge-title'),
+      challengeDescription: document.getElementById('challenge-description'),
+      difficultyBadge: document.getElementById('difficulty-badge'),
+      testCasesList: document.getElementById('test-cases-list'),
+      runBtn: document.getElementById('run-btn'),
+      statusDisplay: document.getElementById('status-display'),
+      hintBtn: document.getElementById('hint-btn'),
+      hintText: document.getElementById('hint-text'),
+      codeEditor: document.getElementById('code-editor'),
+      editorInfo: document.getElementById('editor-info'),
+      consoleOutput: document.getElementById('console-output'),
+      clearConsole: document.getElementById('clear-console'),
+      prevBtn: document.getElementById('prev-btn'),
+      nextBtn: document.getElementById('next-btn')
+    };
+
+    // Initialize
+    async function init() {
+      try {
+        // Parse slot ID from URL
+        console.log('=== Slot Template Debug ===');
+        console.log('Full URL:', window.location.href);
+        console.log('Search params:', window.location.search);
+
+        const params = new URLSearchParams(window.location.search);
+        const slotIdStr = params.get('slot');
+        console.log('Parsed slot ID:', slotIdStr);
+
+        if (!slotIdStr) {
+          document.body.innerHTML = `
+            <div style="display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; font-family: sans-serif;">
+              <h1 style="color: #e74c3c; margin-bottom: 20px;">⚠️ No Slot Specified</h1>
+              <p style="color: #666; margin-bottom: 30px;">Please navigate from the <a href="/" style="color: #4a90e2;">Slot List</a> or add ?slot=N to the URL</p>
+              <a href="/" class="btn-primary" style="background: #4a90e2; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;">Go to Slot List</a>
+            </div>
+          `;
+          return;
+        }
+
+        currentSlotId = parseInt(slotIdStr, 10);
+
+        // Load slot configuration
+        currentSlot = getSlot(currentSlotId);
+
+        if (!currentSlot) {
+          appendToConsole(`Error: Slot ${currentSlotId} not found`, 'error');
+          return;
+        }
+
+        // Initialize persistence
+        await persistence.init();
+
+        // Initialize UI
+        displaySlotInfo();
+
+        // Initialize slot engine
+        slotEngine = new SlotEngine(currentSlot);
+        slotEngine.initialize();
+
+        // Load saved code or use starter code
+        const savedCode = await persistence.loadCode(currentSlotId);
+        if (savedCode) {
+          elements.codeEditor.value = savedCode;
+        } else {
+          elements.codeEditor.value = currentSlot.starterCode || '';
+        }
+
+        // Check if slot is completed
+        const isCompleted = await persistence.isCompleted(currentSlotId);
+        if (isCompleted) {
+          updateStatus('completed', `✓ Completed`);
+        }
+
+        // Setup event listeners
+        setupEventListeners();
+
+        appendToConsole('Ready! Write your code and click "Run Code" to test.', 'info');
+
+      } catch (err) {
+        console.error('Initialization error:', err);
+        appendToConsole(`Initialization error: ${err.message}`, 'error');
+      }
+    }
+
+    function displaySlotInfo() {
+      elements.slotTitle.textContent = `Slot ${currentSlot.id}: ${currentSlot.title}`;
+      elements.challengeTitle.textContent = currentSlot.title;
+      elements.challengeDescription.textContent = currentSlot.description;
+      elements.difficultyBadge.textContent = currentSlot.difficulty || 'beginner';
+      elements.hintText.textContent = currentSlot.hint || 'No hint available';
+
+      // Display test cases
+      elements.testCasesList.innerHTML = '';
+      currentSlot.inputs.forEach((input, index) => {
+        const testCase = document.createElement('div');
+        testCase.className = 'test-case';
+        testCase.id = `test-case-${index}`;
+        testCase.innerHTML = `
+          <span class="test-status">○</span>
+          <span class="test-input">${SlotEngine.formatValue(input)}</span>
+        `;
+        elements.testCasesList.appendChild(testCase);
+      });
+
+      // Update navigation buttons
+      updateNavigationButtons();
+    }
+
+    function updateNavigationButtons() {
+      const prevId = getPreviousSlotId(currentSlotId);
+      const nextId = getNextSlotId(currentSlotId);
+
+      elements.prevBtn.disabled = !prevId;
+      elements.nextBtn.disabled = !nextId;
+
+      if (prevId) {
+        elements.prevBtn.onclick = () => navigateToSlot(prevId);
+      }
+      if (nextId) {
+        elements.nextBtn.onclick = () => navigateToSlot(nextId);
+      }
+    }
+
+    function navigateToSlot(slotId) {
+      window.location.href = `slot-template?slot=${slotId}`;
+    }
+
+    function setupEventListeners() {
+      // Run button
+      elements.runBtn.addEventListener('click', runTests);
+
+      // Code editor auto-save (debounced)
+      elements.codeEditor.addEventListener('input', () => {
+        clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(async () => {
+          await persistence.saveCode(currentSlotId, elements.codeEditor.value);
+        }, 1000);
+      });
+
+      // Hint button
+      elements.hintBtn.addEventListener('click', toggleHint);
+
+      // Clear console
+      elements.clearConsole.addEventListener('click', clearConsole);
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        // Ctrl+Enter or Cmd+Enter to run
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          runTests();
+        }
+      });
+    }
+
+    async function runTests() {
+      try {
+        // Disable run button
+        elements.runBtn.disabled = true;
+        elements.runBtn.textContent = '⟳ Running...';
+
+        // Clear console
+        clearConsole();
+
+        // Update status
+        updateStatus('running', 'Running tests...');
+
+        // Reset all test case indicators
+        currentSlot.inputs.forEach((input, index) => {
+          updateTestCaseStatus(index, 'pending');
+        });
+
+        // Get user code
+        const userCode = elements.codeEditor.value;
+
+        // Run all tests
+        const results = await slotEngine.runAllTests(userCode);
+
+        // Display results
+        appendToConsole(`\n=== Test Results ===\n`, 'info');
+
+        results.testResults.forEach((testResult, index) => {
+          const formattedResult = SlotEngine.formatTestResult(testResult);
+          const status = testResult.passed ? 'success' : 'error';
+          appendToConsole(formattedResult, status);
+
+          // Update test case indicator
+          updateTestCaseStatus(index, testResult.passed ? 'passed' : 'failed');
+        });
+
+        // Display logs if any
+        if (results.logs.length > 0) {
+          appendToConsole(`\n=== Console Logs ===\n`, 'info');
+          results.logs.forEach(log => {
+            appendToConsole(log, 'log');
+          });
+        }
+
+        // Update overall status
+        if (results.allPassed) {
+          updateStatus('passed', `✓ All tests passed! (${results.passCount}/${results.totalCount})`);
+          await persistence.markCompleted(currentSlotId);
+
+          // Add visual celebration
+          elements.codeEditor.classList.add('success-glow');
+          setTimeout(() => {
+            elements.codeEditor.classList.remove('success-glow');
+          }, 2000);
+        } else {
+          updateStatus('failed', `✗ ${results.passCount}/${results.totalCount} tests passed`);
+          await persistence.markIncomplete(currentSlotId);
+
+          // Add visual feedback
+          elements.codeEditor.classList.add('error-glow');
+          setTimeout(() => {
+            elements.codeEditor.classList.remove('error-glow');
+          }, 2000);
+        }
+
+      } catch (err) {
+        console.error('Test execution error:', err);
+        appendToConsole(`\nError: ${err.message}`, 'error');
+        updateStatus('error', '⚠ Error during execution');
+      } finally {
+        // Re-enable run button
+        elements.runBtn.disabled = false;
+        elements.runBtn.textContent = '▶ Run Code';
+      }
+    }
+
+    function updateTestCaseStatus(index, status) {
+      const testCase = document.getElementById(`test-case-${index}`);
+      if (!testCase) return;
+
+      const statusIcon = testCase.querySelector('.test-status');
+
+      if (status === 'pending') {
+        statusIcon.textContent = '○';
+        statusIcon.className = 'test-status pending';
+      } else if (status === 'passed') {
+        statusIcon.textContent = '✓';
+        statusIcon.className = 'test-status passed';
+      } else if (status === 'failed') {
+        statusIcon.textContent = '✗';
+        statusIcon.className = 'test-status failed';
+      }
+    }
+
+    function updateStatus(state, message) {
+      const statusIcon = elements.statusDisplay.querySelector('.status-icon');
+      const statusText = elements.statusDisplay.querySelector('.status-text');
+
+      statusIcon.textContent = getStatusIcon(state);
+      statusText.textContent = message;
+
+      elements.statusDisplay.className = `status-display status-${state}`;
+    }
+
+    function getStatusIcon(state) {
+      switch (state) {
+        case 'pending': return '○';
+        case 'running': return '⟳';
+        case 'passed': return '✓';
+        case 'failed': return '✗';
+        case 'error': return '⚠';
+        case 'completed': return '✓';
+        default: return '○';
+      }
+    }
+
+    function appendToConsole(message, type = 'log') {
+      const line = document.createElement('div');
+      line.className = `console-line console-${type}`;
+      line.textContent = message;
+      elements.consoleOutput.appendChild(line);
+
+      // Auto-scroll to bottom
+      elements.consoleOutput.scrollTop = elements.consoleOutput.scrollHeight;
+    }
+
+    function clearConsole() {
+      elements.consoleOutput.innerHTML = '';
+    }
+
+    function toggleHint() {
+      if (elements.hintText.style.display === 'none') {
+        elements.hintText.style.display = 'block';
+        elements.hintBtn.textContent = '💡 Hide Hint';
+      } else {
+        elements.hintText.style.display = 'none';
+        elements.hintBtn.textContent = '💡 Show Hint';
+      }
+    }
+
+    // Import SlotEngine's formatValue for test cases
+    window.SlotEngine = SlotEngine;
+
+    // Start the app
+    init();
+  </script>
+</body>
+</html>
