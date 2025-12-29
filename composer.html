@@ -103,6 +103,14 @@
       color: #666;
     }
 
+    .sidebar-item.builtin {
+      color: #4a90e2;
+    }
+
+    .sidebar-item.builtin .sidebar-icon {
+      opacity: 0.8;
+    }
+
     /* Canvas area */
     .canvas-container {
       flex: 1;
@@ -330,6 +338,54 @@
     .block-output.success {
       color: #27ae60;
       background: #f2fdf5;
+    }
+
+    /* Input block specific */
+    .block-input-field {
+      flex: 1;
+      padding: 4px 8px;
+      font-family: monospace;
+      font-size: 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      margin-right: 8px;
+    }
+
+    .block-input-field:focus {
+      outline: none;
+      border-color: #4a90e2;
+    }
+
+    .input-block .block-run {
+      padding: 4px 6px;
+      font-size: 10px;
+      margin-right: 8px;
+    }
+
+    /* Output block specific */
+    .block.output-block .block-header {
+      background: #e8f4fc;
+    }
+
+    .block.input-block .block-header {
+      background: #f0fdf4;
+    }
+
+    .block-display {
+      padding: 8px 12px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #333;
+      min-height: 24px;
+      background: #fafafa;
+      border-top: 1px solid #eee;
+      border-radius: 0 0 8px 8px;
+      word-break: break-all;
+    }
+
+    .block-display.empty {
+      color: #999;
+      font-style: italic;
     }
 
     /* Output panel */
@@ -568,48 +624,83 @@
     function renderScriptList() {
       els.scriptList.innerHTML = '';
 
-      if (scripts.length === 0) {
-        els.scriptList.innerHTML = '<div style="padding: 16px; color: #666; font-size: 12px;">No scripts yet</div>';
-        return;
-      }
+      // Built-in blocks section
+      const builtinSection = document.createElement('div');
+      builtinSection.className = 'sidebar-section';
+      builtinSection.textContent = 'Built-in';
+      els.scriptList.appendChild(builtinSection);
 
-      const byLang = {};
-      scripts.forEach(s => {
-        if (!byLang[s.language]) byLang[s.language] = [];
-        byLang[s.language].push(s);
+      // Text Input block
+      const inputItem = document.createElement('div');
+      inputItem.className = 'sidebar-item builtin';
+      inputItem.draggable = true;
+      inputItem.innerHTML = `
+        <span class="sidebar-icon">📥</span>
+        <span class="sidebar-name">Text Input</span>
+      `;
+      inputItem.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('blockType', 'input');
+        inputItem.classList.add('dragging');
       });
+      inputItem.addEventListener('dragend', () => inputItem.classList.remove('dragging'));
+      els.scriptList.appendChild(inputItem);
 
-      Object.entries(byLang).forEach(([langName, langScripts]) => {
-        const lang = getLanguage(langName);
+      // Text Output block
+      const outputItem = document.createElement('div');
+      outputItem.className = 'sidebar-item builtin';
+      outputItem.draggable = true;
+      outputItem.innerHTML = `
+        <span class="sidebar-icon">📤</span>
+        <span class="sidebar-name">Text Output</span>
+      `;
+      outputItem.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('blockType', 'output');
+        outputItem.classList.add('dragging');
+      });
+      outputItem.addEventListener('dragend', () => outputItem.classList.remove('dragging'));
+      els.scriptList.appendChild(outputItem);
 
-        const section = document.createElement('div');
-        section.className = 'sidebar-section';
-        section.textContent = lang?.displayName || langName;
-        els.scriptList.appendChild(section);
-
-        langScripts.forEach(script => {
-          const item = document.createElement('div');
-          item.className = 'sidebar-item';
-          item.draggable = true;
-          item.dataset.scriptId = script.id;
-
-          item.innerHTML = `
-            <span class="sidebar-icon">${lang?.icon || '📄'}</span>
-            <span class="sidebar-name">${script.name || 'untitled'}</span>
-          `;
-
-          item.addEventListener('dragstart', (e) => {
-            e.dataTransfer.setData('scriptId', script.id);
-            item.classList.add('dragging');
-          });
-
-          item.addEventListener('dragend', () => {
-            item.classList.remove('dragging');
-          });
-
-          els.scriptList.appendChild(item);
+      // Scripts by language
+      if (scripts.length > 0) {
+        const byLang = {};
+        scripts.forEach(s => {
+          if (!byLang[s.language]) byLang[s.language] = [];
+          byLang[s.language].push(s);
         });
-      });
+
+        Object.entries(byLang).forEach(([langName, langScripts]) => {
+          const lang = getLanguage(langName);
+
+          const section = document.createElement('div');
+          section.className = 'sidebar-section';
+          section.textContent = lang?.displayName || langName;
+          els.scriptList.appendChild(section);
+
+          langScripts.forEach(script => {
+            const item = document.createElement('div');
+            item.className = 'sidebar-item';
+            item.draggable = true;
+            item.dataset.scriptId = script.id;
+
+            item.innerHTML = `
+              <span class="sidebar-icon">${lang?.icon || '📄'}</span>
+              <span class="sidebar-name">${script.name || 'untitled'}</span>
+            `;
+
+            item.addEventListener('dragstart', (e) => {
+              e.dataTransfer.setData('scriptId', script.id);
+              e.dataTransfer.setData('blockType', 'script');
+              item.classList.add('dragging');
+            });
+
+            item.addEventListener('dragend', () => {
+              item.classList.remove('dragging');
+            });
+
+            els.scriptList.appendChild(item);
+          });
+        });
+      }
     }
 
     // ==================== COMPOSITIONS ====================
@@ -694,33 +785,68 @@
     }
 
     function renderBlock(block) {
-      const script = scripts.find(s => s.id === block.scriptId);
-      if (!script) return;
-
-      const lang = getLanguage(script.language);
-
       const el = document.createElement('div');
       el.className = 'block';
       el.dataset.blockId = block.id;
+      el.dataset.blockType = block.type || 'script';
       el.style.left = block.x + 'px';
       el.style.top = block.y + 'px';
 
-      const output = blockOutputs[block.id];
-      const outputClass = output?.error ? 'error' : output?.success ? 'success' : '';
+      if (block.type === 'input') {
+        // Input block: text field + output port only
+        el.classList.add('input-block');
+        el.innerHTML = `
+          <div class="block-header">
+            <span class="block-icon">📥</span>
+            <span class="block-name">Text Input</span>
+            <button class="block-delete" data-action="delete">&times;</button>
+          </div>
+          <div class="block-body">
+            <input type="text" class="block-input-field" data-action="input-value"
+                   placeholder="Enter value..." value="${escapeHtml(block.value || '')}">
+            <button class="block-run" data-action="run">▶</button>
+            <div class="block-port port-out" data-port="out" data-block="${block.id}"></div>
+          </div>
+        `;
+      } else if (block.type === 'output') {
+        // Output block: input port only + display area
+        el.classList.add('output-block');
+        const displayValue = blockOutputs[block.id];
+        const hasValue = displayValue !== undefined;
+        el.innerHTML = `
+          <div class="block-header">
+            <span class="block-icon">📤</span>
+            <span class="block-name">Text Output</span>
+            <button class="block-delete" data-action="delete">&times;</button>
+          </div>
+          <div class="block-body">
+            <div class="block-port port-in" data-port="in" data-block="${block.id}"></div>
+          </div>
+          <div class="block-display ${hasValue ? '' : 'empty'}">${hasValue ? escapeHtml(formatValue(displayValue.value)) : 'No input'}</div>
+        `;
+      } else {
+        // Script block: both ports + run button
+        const script = scripts.find(s => s.id === block.scriptId);
+        if (!script) return;
 
-      el.innerHTML = `
-        <div class="block-header">
-          <span class="block-icon">${lang?.icon || '📄'}</span>
-          <span class="block-name">${script.name || 'untitled'}</span>
-          <button class="block-delete" data-action="delete">&times;</button>
-        </div>
-        <div class="block-body">
-          <div class="block-port port-in" data-port="in" data-block="${block.id}"></div>
-          <button class="block-run" data-action="run">Run</button>
-          <div class="block-port port-out" data-port="out" data-block="${block.id}"></div>
-        </div>
-        ${output ? `<div class="block-output ${outputClass}">${escapeHtml(String(output.value ?? output.error ?? ''))}</div>` : ''}
-      `;
+        const lang = getLanguage(script.language);
+        const output = blockOutputs[block.id];
+        const outputClass = output?.error ? 'error' : output?.success ? 'success' : '';
+
+        el.innerHTML = `
+          <div class="block-header">
+            <span class="block-icon">${lang?.icon || '📄'}</span>
+            <span class="block-name">${script.name || 'untitled'}</span>
+            <button class="block-delete" data-action="delete">&times;</button>
+          </div>
+          <div class="block-body">
+            <div class="block-port port-in" data-port="in" data-block="${block.id}"></div>
+            <button class="block-run" data-action="run">Run</button>
+            <div class="block-port port-out" data-port="out" data-block="${block.id}"></div>
+          </div>
+          ${output ? `<div class="block-output ${outputClass}">${escapeHtml(String(output.value ?? output.error ?? ''))}</div>` : ''}
+        `;
+      }
 
       els.blocksContainer.appendChild(el);
     }
@@ -777,13 +903,20 @@
 
     // ==================== BLOCKS ====================
 
-    function addBlock(scriptId, x, y) {
+    function addBlock(type, x, y, scriptId = null) {
       const block = {
         id: `block_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-        scriptId,
+        type: type,
         x,
         y
       };
+
+      if (type === 'script' && scriptId) {
+        block.scriptId = scriptId;
+      } else if (type === 'input') {
+        block.value = '';
+      }
+
       currentComp.blocks.push(block);
       els.emptyCanvas.style.display = 'none';
       renderBlock(block);
@@ -856,42 +989,65 @@
       const block = currentComp.blocks.find(b => b.id === blockId);
       if (!block) return;
 
-      const script = scripts.find(s => s.id === block.scriptId);
-      if (!script) return;
-
       const blockEl = document.querySelector(`[data-block-id="${blockId}"]`);
       blockEl?.classList.add('running');
       blockEl?.classList.remove('success', 'error');
 
-      // Get input from upstream
-      const upstream = currentComp.connections.find(c => c.toBlock === blockId);
-      const input = upstream ? blockOutputs[upstream.fromBlock]?.value : '';
-
-      log(`Running: ${script.name}`, 'info');
-      if (upstream) {
-        log(`  input: ${formatValue(input)}`, 'log');
-      }
-
-      try {
-        await switchLanguage(script.language, (msg) => log(msg, 'log'));
-        const result = await executeCode(script.code, { input });
-
-        if (result.success) {
-          blockOutputs[blockId] = { success: true, value: result.output };
-          log(`  => ${formatValue(result.output)}`, 'success');
+      // Handle different block types
+      if (block.type === 'input') {
+        // Input block just provides its value
+        blockOutputs[blockId] = { success: true, value: block.value || '' };
+        log(`Input: "${block.value || ''}"`, 'info');
+        blockEl?.classList.remove('running');
+        blockEl?.classList.add('success');
+      } else if (block.type === 'output') {
+        // Output block receives from upstream
+        const upstream = currentComp.connections.find(c => c.toBlock === blockId);
+        if (upstream && blockOutputs[upstream.fromBlock]) {
+          blockOutputs[blockId] = { success: true, value: blockOutputs[upstream.fromBlock].value };
+          log(`Output: ${formatValue(blockOutputs[blockId].value)}`, 'success');
           blockEl?.classList.remove('running');
           blockEl?.classList.add('success');
         } else {
-          blockOutputs[blockId] = { error: result.error };
-          log(`  Error: ${result.error}`, 'error');
+          blockOutputs[blockId] = { success: true, value: undefined };
+          log(`Output: (no input connected)`, 'info');
+          blockEl?.classList.remove('running');
+        }
+      } else {
+        // Script block
+        const script = scripts.find(s => s.id === block.scriptId);
+        if (!script) return;
+
+        // Get input from upstream
+        const upstream = currentComp.connections.find(c => c.toBlock === blockId);
+        const input = upstream ? blockOutputs[upstream.fromBlock]?.value : '';
+
+        log(`Running: ${script.name}`, 'info');
+        if (upstream) {
+          log(`  input: ${formatValue(input)}`, 'log');
+        }
+
+        try {
+          await switchLanguage(script.language, (msg) => log(msg, 'log'));
+          const result = await executeCode(script.code, { input });
+
+          if (result.success) {
+            blockOutputs[blockId] = { success: true, value: result.output };
+            log(`  => ${formatValue(result.output)}`, 'success');
+            blockEl?.classList.remove('running');
+            blockEl?.classList.add('success');
+          } else {
+            blockOutputs[blockId] = { error: result.error };
+            log(`  Error: ${result.error}`, 'error');
+            blockEl?.classList.remove('running');
+            blockEl?.classList.add('error');
+          }
+        } catch (err) {
+          blockOutputs[blockId] = { error: err.message };
+          log(`  Error: ${err.message}`, 'error');
           blockEl?.classList.remove('running');
           blockEl?.classList.add('error');
         }
-      } catch (err) {
-        blockOutputs[blockId] = { error: err.message };
-        log(`  Error: ${err.message}`, 'error');
-        blockEl?.classList.remove('running');
-        blockEl?.classList.add('error');
       }
 
       // Update block display
@@ -966,13 +1122,18 @@
         e.preventDefault();
         els.canvas.classList.remove('drag-over');
 
+        const blockType = e.dataTransfer.getData('blockType');
         const scriptId = e.dataTransfer.getData('scriptId');
-        if (!scriptId) return;
 
         const rect = els.canvas.getBoundingClientRect();
         const x = e.clientX - rect.left - 70;
         const y = e.clientY - rect.top - 30;
-        addBlock(scriptId, Math.max(0, x), Math.max(0, y));
+
+        if (blockType === 'input' || blockType === 'output') {
+          addBlock(blockType, Math.max(0, x), Math.max(0, y));
+        } else if (scriptId) {
+          addBlock('script', Math.max(0, x), Math.max(0, y), scriptId);
+        }
       });
 
       // Block interactions
@@ -1005,12 +1166,37 @@
         }
 
         // Header - drag block
-        if (e.target.closest('.block-header')) {
+        if (e.target.closest('.block-header') && !e.target.classList.contains('block-delete')) {
           draggingBlock = block;
           const rect = block.getBoundingClientRect();
           dragOffset.x = e.clientX - rect.left;
           dragOffset.y = e.clientY - rect.top;
           block.style.zIndex = 1000;
+        }
+      });
+
+      // Input block value changes
+      els.blocksContainer.addEventListener('input', (e) => {
+        if (e.target.dataset.action === 'input-value') {
+          const blockEl = e.target.closest('.block');
+          if (!blockEl) return;
+
+          const blockId = blockEl.dataset.blockId;
+          const block = currentComp.blocks.find(b => b.id === blockId);
+          if (block && block.type === 'input') {
+            block.value = e.target.value;
+            debouncedSave();
+          }
+        }
+      });
+
+      // Run input block on Enter
+      els.blocksContainer.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.dataset.action === 'input-value') {
+          const blockEl = e.target.closest('.block');
+          if (blockEl) {
+            runBlock(blockEl.dataset.blockId);
+          }
         }
       });
 
