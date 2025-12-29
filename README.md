@@ -1,14 +1,15 @@
 # ScrapStack
 
-An interactive coding challenge platform with an embedded Lua interpreter and P2P peer presence. Master programming through hands-on challenges with instant feedback!
+An interactive coding challenge platform with embedded language interpreters and P2P peer presence. Master programming through hands-on challenges with lessons and instant feedback!
 
 ## Features
 
-- **Interactive Slot-Based Challenges** - Each slot is a self-contained coding exercise
-- **Embedded Lua Interpreter** - Write and execute Lua code in your browser
-- **Multiple Test Cases** - Each challenge has several test inputs to validate your solution
-- **Instant Validation** - Get immediate feedback with visual indicators (✓/✗)
-- **Progress Tracking** - Your code and completion status are saved locally
+- **Multi-Language Support** - Choose between Clojure and Lua tracks
+- **Lesson-Based Learning** - Each slot includes a tutorial before the challenge
+- **Interactive Challenges** - Write and execute code in your browser
+- **Multiple Test Cases** - Each challenge validates your solution against several inputs
+- **Instant Validation** - Get immediate feedback with visual indicators
+- **Progress Tracking** - Code and completion status saved locally per language
 - **P2P Presence** - See how many peers are online in real-time
 - **No Backend Needed** - Everything runs in the browser
 
@@ -29,230 +30,197 @@ python3 -m http.server 3000
 ### 2. Getting Started
 
 1. Open http://localhost:3000 in your browser
-2. You'll see a grid of coding challenges (slots)
-3. Click on any slot to start coding
-4. Each slot shows:
-   - A description of the challenge
-   - Multiple test cases with expected behavior
-   - A code editor pre-filled with starter code
-   - A console for output and debugging
+2. Choose a language track (Clojure or Lua)
+3. You'll see a grid of progressive challenges
+4. Click on any slot to start learning
 
-### 3. Solving Challenges
+### 3. Learning Flow
 
-1. Read the challenge description and test cases
-2. Write Lua code in the editor
-3. Click **"Run Code"** (or press Ctrl+Enter / Cmd+Enter)
-4. Your code will run against all test cases
-5. See results:
-   - ✓ Green checkmarks for passing tests
-   - ✗ Red X's for failing tests
-   - Detailed output in the console
+Each slot has two parts:
 
-## Using ScrapStack
+1. **Lesson** - Read the tutorial explaining concepts with code examples
+2. **Challenge** - Apply what you learned to solve a problem
 
-### Writing Lua Code
+## Language Tracks
 
-Your code has access to:
-- `input` - The test input value (changes for each test case)
-- `log(message)` - Print debug messages to the console
+### Clojure Track
 
-Your code must `return` a value that will be validated against the expected output.
+Functional programming with immutable data structures:
 
-**Example: Hello World (Slot 1)**
-```lua
--- Just return "world" - ignore the input
-return "world"
+1. **Expressions & Values** - Literals and prefix notation
+2. **Arithmetic** - Math with prefix operators
+3. **Vectors & First** - Collections and accessing elements
+4. **Apply & Reduce** - Aggregating values
+5. **Filter** - Keeping elements with predicates
+6. **Map** - Transforming collections
+
+Example:
+```clojure
+; Double each number
+(map #(* % 2) [1 2 3])  ; => [2 4 6]
 ```
 
-**Example: String Reversal (Slot 2)**
-```lua
--- Reverse the input string
-return string.reverse(input)
-```
+### Lua Track
 
-**Example: Number Doubling (Slot 3)**
+Lightweight scripting with simple syntax:
+
+1. **Values & Return** - Basic syntax and returning values
+2. **Math Operators** - Arithmetic operations
+3. **String Basics** - String manipulation
+4. **Tables** - Lua's universal data structure
+5. **Loops** - Iterating with for loops
+6. **Accumulators** - Building results
+7. **Conditionals** - If/else logic
+8. **Filtering** - Selecting elements
+
+Example:
 ```lua
--- Double the input number
+-- Double a number
 return input * 2
 ```
 
-**Example: List Sum (Slot 4)**
-```lua
--- Sum all numbers in input list
--- Lua tables are 1-indexed
-local sum = 0
-for i = 1, #input do
-  sum = sum + input[i]
-end
-return sum
-```
+## Using ScrapStack
 
-### Navigating Slots
+### Writing Code
+
+Your code has access to:
+- `input` - The test input value (changes for each test case)
+- `log(value)` - Print debug messages to the console
+
+Your code must return a value that will be validated against the expected output.
+
+### Navigating
 
 - Use **Prev/Next** buttons to move between slots
 - Click **Slot List** to return to the main page
-- Your progress is automatically saved
-
-### P2P Presence
-
-- See how many peers are online in the top bar
-- Open multiple tabs to see the count increment
-- Uses WebRTC for direct peer-to-peer connections
+- Click **Change Language** to switch tracks
+- Your progress is saved per language
 
 ### Tips
 
-- Use `log(message)` to debug your code
-- Check the console output for detailed test results
-- Read the hint if you're stuck (💡 button)
+- Read the lesson before attempting the challenge
+- Use `log(value)` to debug your code
+- Check the console for detailed test results
+- Use the hint button if stuck
 - All tests must pass to complete a slot
 - Your code is auto-saved as you type
 
-## Adding New Slots
+## Adding New Content
 
-Want to create your own challenges? Edit `slot-config.js`:
+### Adding a New Slot
+
+Edit `slot-config.js` and add to the appropriate language array:
 
 ```javascript
 {
-  id: 6,
+  id: 7,
   title: "Your Challenge",
-  description: "What the user needs to do",
+  description: "Brief description",
   difficulty: "intermediate",
-  inputs: ["test1", "test2", "test3"],  // Array of test inputs
+  language: "clojure",
+  lesson: `
+# Lesson Title
+
+Explain the concept here with examples:
+
+\`\`\`clojure
+(example-code)
+\`\`\`
+
+## Your Challenge
+Describe what they need to do.
+  `,
+  inputs: ["test1", "test2"],
   validate: function(index, output) {
-    // Return true if output is correct for inputs[index]
-    const input = this.inputs[index];
-    return output === /* expected output */;
+    const expected = /* calculate expected */;
+    return output === expected;
   },
-  starterCode: `-- Starter code here
-return input`,
-  hint: "Optional hint text",
-  tags: ["strings", "logic"]
+  starterCode: `; Starter code`,
+  hint: "Helpful hint",
+  tags: ["topic"]
 }
 ```
 
-The `validate` function is called once per test input. Return `true` if the output matches what you expect, `false` otherwise.
+### Adding a New Language
+
+1. Create `shared/languages/yourlang.js`:
+```javascript
+export const yourlang = {
+  name: 'yourlang',
+  displayName: 'Your Lang',
+  fileExtension: '.yl',
+  async init(onLog) { /* init runtime */ },
+  isReady() { return true; },
+  async execute(code, context) {
+    return { success: true, output: result, error: null };
+  }
+};
+```
+
+2. Add to `LANGUAGES` in `slot-config.js`
+3. Register in `slot-template.html`
+4. Add runtime CDN script if needed
 
 ## Technical Details
 
 ### Architecture
 
+- **Scittle** - ClojureScript interpreter (SCI-based) for browser
 - **Fengari** - Lua 5.3 interpreter compiled to JavaScript
-- **IndexedDB** - Local storage for user code and progress
+- **Marked** - Markdown renderer for lessons
+- **IndexedDB** - Local storage for code and progress
 - **Ledger** - P2P presence system (WebRTC + CRDT)
-- **Slot Engine** - Runs tests and validates outputs
 
 ### Data Storage
 
 **IndexedDB: `scrapstack-slots`**
-- `slot_code` - User's code for each slot
-- `slot_progress` - Completion status (completed: true/false)
-
-All data is stored locally in your browser. Nothing is synced to a server.
+- `slot_code` - User's code per language+slot
+- `slot_progress` - Completion status per language+slot
+- `preferences` - Selected language
 
 ### File Structure
 
 ```
 scrapstack/
-├── index.html              # Landing page with slot grid
-├── slot-template.html      # Single slot UI (loads via ?slot=N)
-├── slot-config.js          # Challenge definitions
-├── slot-engine.js          # Execution and validation engine
+├── index.html              # Landing page with language picker
+├── slot-template.html      # Slot UI with lesson + challenge
+├── slot-config.js          # Languages and challenges
+├── slot-engine.js          # Execution and validation
 ├── slot-persistence.js     # IndexedDB wrapper
-├── app.js                  # P2P presence (minimal)
-├── demo-scripts.js         # Deprecated
+├── app.js                  # P2P presence
 ├── shared/
-│   ├── styles.css          # Styling
-│   └── lua-runtime.js      # Lua interpreter wrapper
+│   ├── styles.css          # Styling (including lesson styles)
+│   ├── language-registry.js # Language abstraction layer
+│   └── languages/
+│       ├── clojure.js      # Scittle runtime
+│       └── lua.js          # Fengari runtime
 ├── README.md               # This file
 └── AGENTS.md               # Developer/AI agent guide
 ```
-
-## Customization
-
-### Changing Difficulty Levels
-
-Edit slot configs in `slot-config.js`:
-- `difficulty: "beginner"` - Green badge
-- `difficulty: "intermediate"` - Yellow badge
-- `difficulty: "advanced"` - Red badge
-
-### Styling
-
-Modify `shared/styles.css`:
-- Top bar colors: `.top-bar`
-- Success/error colors: `.status-display.status-passed`, `.status-display.status-failed`
-- Test indicators: `.test-status.passed`, `.test-status.failed`
 
 ## Troubleshooting
 
 ### Code Not Running
 
-- Check the console for Lua syntax errors
-- Ensure your code has a `return` statement
-- Try the hint (💡 button) for guidance
+- Check the console for syntax errors
+- Ensure your code returns a value
+- Try the hint for guidance
 
 ### Tests Failing
 
-- Read the test case inputs carefully
+- Read the lesson carefully
 - Use `log(input)` to see what you're receiving
-- Check if you're handling edge cases (empty arrays, zero, etc.)
+- Check edge cases (empty arrays, zero, etc.)
 
-### Code Not Saving
+### Clojure Lazy Sequences
 
-- Check browser DevTools console for errors
-- Verify IndexedDB is enabled
-- Try a different browser if issues persist
+If you see strange object output from `filter` or `map`, ensure the runtime properly converts lazy sequences (this is handled automatically).
 
 ### P2P Not Working
 
 - Check browser console for connection errors
-- Ensure you're not blocking WebRTC
-- Signaling server is at `wss://drifting.ink/ws/signal`
-
-## Development
-
-### Running Tests
-
-Open any slot and try these edge cases:
-- Empty inputs (`""`, `[]`)
-- Single elements
-- Large inputs
-- Negative numbers
-
-### Adding Complex Validation
-
-For advanced slots, validation functions can do more than simple equality:
-
-```javascript
-validate: function(index, output) {
-  const input = this.inputs[index];
-
-  // Check type
-  if (!Array.isArray(output)) return false;
-
-  // Check length
-  if (output.length !== input.length) return false;
-
-  // Check specific properties
-  return output.every((item, i) => {
-    return /* your validation logic */;
-  });
-}
-```
-
-## P2P Implementation
-
-ScrapStack uses Ledger (from `../rtc_battery`) for peer presence:
-- Static room token: `scrapstack-default-room`
+- Ensure WebRTC is not blocked
 - Signaling server: `wss://drifting.ink/ws/signal`
-- Shows real-time peer count in top bar
-- No data syncing yet, just presence
-
-Future P2P features:
-- Share solutions with peers
-- Live collaborative coding
-- Leaderboards and competitions
-- Sync progress across devices
 
 ## License
 
