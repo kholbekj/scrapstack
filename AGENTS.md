@@ -3,20 +3,24 @@
 ## Project Overview
 
 ScrapStack is a slot-based coding challenge platform with:
-- **Lua interpreter** (Fengari) running in the browser
+- **Multi-language support**: Clojure (SCI), Lua (Fengari) running in the browser
 - **Slot system**: Each slot is a challenge with multiple test cases
 - **P2P presence**: Shows connected peers using Ledger (WebRTC + CRDT)
 - **Local persistence**: IndexedDB for code and progress
 
 ## Current Architecture
 
-### Active Files
+### Core Files
 
-**Core Slot System:**
-- `slot-config.js` - Challenge definitions with `inputs` arrays and `validate(index, output)` functions
-- `slot-engine.js` - Executes Lua code and validates against test cases
+**Language System:**
+- `shared/language-registry.js` - Language abstraction layer
+- `shared/languages/clojure.js` - Clojure runtime (SCI)
+- `shared/languages/lua.js` - Lua runtime (Fengari)
+
+**Slot System:**
+- `slot-config.js` - Challenge definitions with `language` field
+- `slot-engine.js` - Executes code via language registry, validates tests
 - `slot-persistence.js` - IndexedDB wrapper for saving code/progress
-- `shared/lua-runtime.js` - Lua interpreter wrapper
 
 **UI:**
 - `index.html` - Landing page with slot grid
@@ -29,26 +33,35 @@ ScrapStack is a slot-based coding challenge platform with:
 ### Deprecated Files
 
 - `demo-scripts.js` - Old chat bot scripts (not used)
-- `app.js` originally had full P2P chat system, now simplified
+- `shared/lua-runtime.js` - Old Lua runtime (replaced by languages/lua.js)
 
-## Key Technical Details
+## Adding a New Language
 
-### Ledger API (from ../rtc_battery)
+1. Create `shared/languages/yourlang.js` implementing the interface:
+```javascript
+export const yourlang = {
+  name: 'yourlang',           // Used in slot config
+  displayName: 'Your Lang',   // Shown in UI
+  fileExtension: '.yl',
 
-**Events:**
-- `'connected'` - Connected to signaling server
-- `'peer-ready'` - Peer WebRTC connection established (use this, not `peer-join`)
-- `'peer-leave'` - Peer disconnected
-- `'sync'` - Received changes from peer
+  async init(onLog) { ... },  // Initialize runtime
+  isReady() { ... },          // Check if ready
+  async execute(code, context) {
+    // context = { input, slot_id }
+    return { success: true/false, output: any, error: string|null }
+  }
+};
+```
 
-**Methods:**
-- `db.getNodeId()` - Get this peer's ID (not `db.peerId`)
-- `db.getPeers()` - Get array of connected peer IDs (not `db.peers.size`)
-- `db.isConnected()` - Check connection status
+2. Register in `slot-template.html`:
+```javascript
+import { yourlang } from './shared/languages/yourlang.js';
+registerLanguage(yourlang);
+```
 
-**Important:** Use `'peer-ready'` event for counting peers, as `'peer-join'` fires before WebRTC data channel is established.
+3. Add CDN script if needed in `<head>`
 
-### Slot Configuration Format
+## Slot Configuration Format
 
 ```javascript
 {
@@ -56,34 +69,42 @@ ScrapStack is a slot-based coding challenge platform with:
   title: "Challenge Name",
   description: "What to do",
   difficulty: "beginner|intermediate|advanced",
-  inputs: ["test1", "test2", "test3"],  // Array of test inputs
+  language: "clojure",  // or "lua"
+  inputs: ["test1", "test2", "test3"],
   validate: function(index, output) {
     const input = this.inputs[index];
-    return output === expectedValue;  // Return true/false
+    return output === expectedValue;
   },
-  starterCode: `-- Lua starter code`,
+  starterCode: `; Clojure starter code`,
   hint: "Helpful hint",
   tags: ["strings", "logic"]
 }
 ```
 
-### Important Patterns
+## Ledger API (from ../rtc_battery)
 
-1. **Always read sibling library READMEs first** before guessing APIs
-2. **Check Ledger source** at `../rtc_battery/src/` for implementation details
-3. **Use correct event names**: Check event type definitions in source
-4. **Import maps**: Use `https://esm.sh/@drifting-ink/ledger` (no version)
+**Events:**
+- `'connected'` - Connected to signaling server
+- `'peer-ready'` - Peer WebRTC connection established
+- `'peer-leave'` - Peer disconnected
+
+**Methods:**
+- `db.getNodeId()` - Get this peer's ID
+- `db.getPeers()` - Get array of connected peer IDs
+- `db.isConnected()` - Check connection status
 
 ## Common Issues
 
 ### P2P Peer Counting
+- Use `'peer-ready'` event (not `'peer-join'`)
+- Use `db.getPeers().length` (not `db.peers.size`)
+- Use `db.getNodeId()` (not `db.peerId`)
 
-- ❌ Don't use `db.peerId` (doesn't exist) → ✅ Use `db.getNodeId()`
-- ❌ Don't use `db.peers.size` (doesn't exist) → ✅ Use `db.getPeers().length`
-- ❌ Don't use `'peer-joined'` event → ✅ Use `'peer-ready'` event
-- ❌ Don't use `'peer-left'` event → ✅ Use `'peer-leave'` event
+### URL Handling
+- Use clean URLs without `.html` extension (serve uses cleanUrls)
+- Link to `slot-template?slot=N` not `slot-template.html?slot=N`
 
-### File Structure
+## File Structure
 
 ```
 scrapstack/
@@ -92,28 +113,26 @@ scrapstack/
 ├── slot-config.js          # Challenge definitions
 ├── slot-engine.js          # Test execution
 ├── slot-persistence.js     # IndexedDB wrapper
-├── app.js                  # P2P presence (minimal)
-├── demo-scripts.js         # Deprecated
+├── app.js                  # P2P presence
 ├── shared/
 │   ├── styles.css          # Styling
-│   └── lua-runtime.js      # Lua wrapper
-└── README.md              # User documentation
+│   ├── language-registry.js # Language abstraction
+│   └── languages/
+│       ├── clojure.js      # SCI runtime
+│       └── lua.js          # Fengari runtime
+└── README.md               # User documentation
 ```
-
-## Development Workflow
-
-1. **Adding a new slot**: Edit `slot-config.js` and add a new object to the `SLOTS` array
-2. **Testing P2P**: Open multiple tabs, should see peer count increment
-3. **Debugging Lua**: Use `log(value)` in user code to debug
 
 ## External Dependencies
 
 - **Ledger**: P2P CRDT database (`../rtc_battery`)
+- **SCI**: Clojure interpreter for JS (CDN)
 - **Fengari**: Lua 5.3 interpreter for JS (CDN)
 - **Signaling server**: `wss://drifting.ink/ws/signal`
 
-## Notes
+## Development Workflow
 
-- P2P uses static token `scrapstack-default-room`
-- All data stored locally in IndexedDB (no backend)
-- Slot progress tracked per browser
+1. **Adding a new slot**: Edit `slot-config.js`, set `language` field
+2. **Adding a language**: See "Adding a New Language" section
+3. **Testing P2P**: Open multiple tabs, peer count should increment
+4. **Debugging code**: Use `(log value)` in Clojure or `log(value)` in Lua

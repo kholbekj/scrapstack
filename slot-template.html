@@ -12,7 +12,9 @@
     }
   }
   </script>
+  <!-- Language runtimes -->
   <script src="https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/scittle@0.7.30/dist/scittle.js"></script>
 </head>
 <body>
   <!-- Top Bar -->
@@ -60,7 +62,7 @@
     <div class="editor-section">
       <div class="editor-header">
         <span>Code Editor</span>
-        <span class="editor-info" id="editor-info">Lua</span>
+        <span class="editor-info" id="editor-info">Loading...</span>
       </div>
       <textarea id="code-editor" class="code-editor" spellcheck="false"></textarea>
     </div>
@@ -79,7 +81,14 @@
     import { getSlot, getNextSlotId, getPreviousSlotId } from './slot-config.js';
     import { SlotEngine } from './slot-engine.js';
     import { persistence } from './slot-persistence.js';
+    import { registerLanguage } from './shared/language-registry.js';
+    import { lua } from './shared/languages/lua.js';
+    import { clojure } from './shared/languages/clojure.js';
     import './app.js';
+
+    // Register available languages
+    registerLanguage(lua);
+    registerLanguage(clojure);
 
     // Global state
     let currentSlot = null;
@@ -142,12 +151,12 @@
         // Initialize persistence
         await persistence.init();
 
-        // Initialize UI
-        displaySlotInfo();
-
         // Initialize slot engine
         slotEngine = new SlotEngine(currentSlot);
-        slotEngine.initialize();
+        await slotEngine.initialize();
+
+        // Initialize UI (after slotEngine so we can display language)
+        displaySlotInfo();
 
         // Load saved code or use starter code
         const savedCode = await persistence.loadCode(currentSlotId);
@@ -180,6 +189,7 @@
       elements.challengeDescription.textContent = currentSlot.description;
       elements.difficultyBadge.textContent = currentSlot.difficulty || 'beginner';
       elements.hintText.textContent = currentSlot.hint || 'No hint available';
+      elements.editorInfo.textContent = slotEngine.getLanguageDisplayName();
 
       // Display test cases
       elements.testCasesList.innerHTML = '';

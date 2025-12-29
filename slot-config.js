@@ -9,15 +9,16 @@ export const SLOTS = [
     title: "Hello World",
     description: "Return the string 'world' regardless of input",
     difficulty: "beginner",
+    language: "clojure",
     inputs: ["hello", "goodbye", "test", "anything"],
     validate: function(index, output) {
       return output === "world";
     },
-    starterCode: `-- Return 'world' regardless of input
--- Available: input, log(message)
-log(input)
-return nil  -- Fix me!`,
-    hint: "Simply return the string 'world' - ignore the input",
+    starterCode: `; Return "world" regardless of input
+; Available: input, (log message)
+(log input)
+nil  ; Fix me!`,
+    hint: "Simply return the string \"world\" - the input doesn't matter",
     tags: ["strings", "basics"]
   },
 
@@ -26,16 +27,17 @@ return nil  -- Fix me!`,
     title: "String Reversal",
     description: "Reverse any input string",
     difficulty: "beginner",
+    language: "clojure",
     inputs: ["hello", "world", "a", "", "racecar"],
     validate: function(index, output) {
       const input = this.inputs[index];
       const expected = input.split('').reverse().join('');
       return output === expected;
     },
-    starterCode: `-- Reverse the input string
--- Hint: Lua has built-in string functions
-return input  -- Fix me!`,
-    hint: "Lua provides string.reverse() function",
+    starterCode: `; Reverse the input string
+; Hint: Clojure has useful string functions
+input  ; Fix me!`,
+    hint: "Use (clojure.string/reverse s) or (apply str (reverse s))",
     tags: ["strings", "manipulation"]
   },
 
@@ -44,15 +46,15 @@ return input  -- Fix me!`,
     title: "Number Doubling",
     description: "Double the input number",
     difficulty: "beginner",
+    language: "clojure",
     inputs: [5, 10, 0, -3, 100],
     validate: function(index, output) {
       const input = this.inputs[index];
       return output === input * 2;
     },
-    starterCode: `-- Double the input number
--- input is a number
-return input  -- Fix me!`,
-    hint: "Multiply the input by 2",
+    starterCode: `; Double the input number
+input  ; Fix me!`,
+    hint: "Use (* input 2) or (+ input input)",
     tags: ["math", "numbers"]
   },
 
@@ -61,6 +63,7 @@ return input  -- Fix me!`,
     title: "List Sum",
     description: "Calculate the sum of all numbers in the input list",
     difficulty: "intermediate",
+    language: "clojure",
     inputs: [
       [1, 2, 3, 4, 5],
       [10, 20, 30],
@@ -73,16 +76,11 @@ return input  -- Fix me!`,
       const expected = input.reduce((sum, n) => sum + n, 0);
       return output === expected;
     },
-    starterCode: `-- Sum all numbers in input list
--- Lua tables are 1-indexed
--- Use #input for length
-local sum = 0
-for i = 1, #input do
-  -- Add each number to sum
-end
-return sum`,
-    hint: "Iterate through the list and accumulate the sum. Lua arrays are 1-indexed.",
-    tags: ["lists", "iteration", "math"]
+    starterCode: `; Sum all numbers in the input list
+; input is a vector like [1 2 3]
+0  ; Fix me!`,
+    hint: "Use (reduce + 0 input) or (apply + input)",
+    tags: ["lists", "reduce", "math"]
   },
 
   {
@@ -90,6 +88,7 @@ return sum`,
     title: "Filter Even Numbers",
     description: "Return only the even numbers from the input list",
     difficulty: "intermediate",
+    language: "clojure",
     inputs: [
       [1, 2, 3, 4, 5, 6],
       [1, 3, 5],
@@ -101,7 +100,6 @@ return sum`,
       const input = this.inputs[index];
       const expected = input.filter(n => n % 2 === 0);
 
-      // Check if output is an array with the same elements
       if (!Array.isArray(output)) return false;
       if (output.length !== expected.length) return false;
 
@@ -111,15 +109,11 @@ return sum`,
 
       return true;
     },
-    starterCode: `-- Filter even numbers from input list
--- Use modulo operator (%) to check if even
-local result = {}
-for i = 1, #input do
-  -- Check if input[i] is even, if so add to result
-end
-return result`,
-    hint: "Use n % 2 == 0 to check if n is even. Use table.insert(result, value) to add items to the result list.",
-    tags: ["lists", "filtering", "conditionals"]
+    starterCode: `; Filter even numbers from input list
+; Return a new list with only even numbers
+input  ; Fix me!`,
+    hint: "Use (filter even? input) - even? is a built-in predicate",
+    tags: ["lists", "filtering", "higher-order"]
   }
 ];
 
