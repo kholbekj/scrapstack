@@ -1,15 +1,16 @@
 # ScrapStack
 
-An interactive coding challenge platform with embedded language interpreters and P2P peer presence. Master programming through hands-on challenges with lessons and instant feedback!
+An interactive coding platform with embedded language interpreters, visual script composition, and P2P peer presence. Write scripts, connect them visually, and learn programming through hands-on challenges!
 
 ## Features
 
-- **Multi-Language Support** - Choose between Clojure and Lua tracks
-- **Lesson-Based Learning** - Each slot includes a tutorial before the challenge
-- **Interactive Challenges** - Write and execute code in your browser
-- **Multiple Test Cases** - Each challenge validates your solution against several inputs
-- **Instant Validation** - Get immediate feedback with visual indicators
-- **Progress Tracking** - Code and completion status saved locally per language
+- **Scripts** - Create and manage your own scripts with a tree-based file browser
+- **Visual Composer** - Connect scripts as blocks with visual node-based programming
+- **Multi-Language Support** - Choose between Clojure and Lua
+- **Lesson-Based Learning** - Progressive challenges with tutorials
+- **Interactive Execution** - Write and run code directly in your browser
+- **Chain Execution** - Connect script outputs to inputs, run entire pipelines
+- **Progress Tracking** - Code and completion status saved locally
 - **P2P Presence** - See how many peers are online in real-time
 - **No Backend Needed** - Everything runs in the browser
 
@@ -30,11 +31,79 @@ python3 -m http.server 3000
 ### 2. Getting Started
 
 1. Open http://localhost:3000 in your browser
-2. Choose a language track (Clojure or Lua)
-3. You'll see a grid of progressive challenges
-4. Click on any slot to start learning
+2. You'll see the **Scripts** view - your personal script workspace
+3. Create scripts, run them, and manage your code
+4. Click **Composer** to visually connect scripts
+5. Click **Lessons** to learn with progressive challenges
 
-### 3. Learning Flow
+## Scripts
+
+The main view is a script editor with a tree-based file browser.
+
+### Creating Scripts
+
+1. Click the **+** button in the sidebar
+2. Enter a name and choose a language (Clojure or Lua)
+3. Write your code in the editor
+4. Scripts auto-save as you type
+
+### Running Scripts
+
+1. Enter an input value (optional) - can be text or JSON
+2. Click **Run** or press `Cmd/Ctrl + Enter`
+3. Your code receives the input as the `input` variable
+4. Output appears in the panel below
+
+### Script Structure
+
+```clojure
+; Clojure - transform input
+(str/upper-case input)
+```
+
+```lua
+-- Lua - transform input
+return string.upper(input)
+```
+
+## Composer
+
+The Composer lets you connect scripts visually as a data flow pipeline.
+
+### Creating Compositions
+
+1. Click **Composer** in the top bar
+2. Drag scripts from the sidebar onto the canvas
+3. Each script becomes a block with input/output ports
+
+### Built-in Blocks
+
+- **Text Input** (📥) - Enter a value to start the chain
+- **Text Output** (📤) - Display the final result
+
+### Connecting Blocks
+
+1. Drag from an **output port** (green) to an **input port** (blue)
+2. Connections show as curved Bezier lines
+3. Click a connection to delete it
+
+### Running Chains
+
+1. Click **▶** on any block to run it
+2. Data flows downstream automatically
+3. Each block receives the previous block's output as `input`
+
+### Example Pipeline
+
+```
+[Text Input: "hello"] → [Script: uppercase] → [Text Output: "HELLO"]
+```
+
+## Lessons
+
+Progressive coding challenges to learn Clojure and Lua.
+
+### Learning Flow
 
 Each slot has two parts:
 
@@ -173,18 +242,21 @@ export const yourlang = {
 
 ### Data Storage
 
-**IndexedDB: `scrapstack-slots`**
+**IndexedDB: `scrapstack-slots` (version 4)**
 - `slot_code` - User's code per language+slot
 - `slot_progress` - Completion status per language+slot
 - `preferences` - Selected language
+- `user_scripts` - User's scripts (id, name, language, code)
+- `compositions` - Visual compositions (id, name, blocks, connections)
 
 ### File Structure
 
 ```
 scrapstack/
-├── index.html              # Landing page with language picker
-├── slot-template.html      # Slot UI with lesson + challenge
-├── slot-config.js          # Languages and challenges
+├── index.html              # Scripts view with tree browser + editor
+├── composer.html           # Visual block composer
+├── slot-template.html      # Lesson + challenge UI
+├── slot-config.js          # Languages and lesson challenges
 ├── slot-engine.js          # Execution and validation
 ├── slot-persistence.js     # IndexedDB wrapper
 ├── app.js                  # P2P presence
@@ -195,7 +267,7 @@ scrapstack/
 │       ├── clojure.js      # Scittle runtime
 │       └── lua.js          # Fengari runtime
 ├── README.md               # This file
-└── AGENTS.md               # Developer/AI agent guide
+└── CLAUDE.md               # Developer/AI agent guide
 ```
 
 ## Troubleshooting

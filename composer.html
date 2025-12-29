@@ -302,44 +302,6 @@
       transform: scale(1.2);
     }
 
-    .block-run {
-      background: #4a90e2;
-      color: white;
-      border: none;
-      border-radius: 4px;
-      padding: 4px 8px;
-      font-size: 11px;
-      cursor: pointer;
-    }
-
-    .block-run:hover {
-      background: #357abd;
-    }
-
-    .block-output {
-      padding: 6px 12px;
-      background: #f8f8f8;
-      border-top: 1px solid #eee;
-      border-radius: 0 0 8px 8px;
-      font-family: monospace;
-      font-size: 11px;
-      color: #666;
-      max-height: 60px;
-      overflow-y: auto;
-      white-space: pre-wrap;
-      word-break: break-all;
-    }
-
-    .block-output.error {
-      color: #e74c3c;
-      background: #fdf2f2;
-    }
-
-    .block-output.success {
-      color: #27ae60;
-      background: #f2fdf5;
-    }
-
     /* Input block specific */
     .block-input-field {
       flex: 1;
@@ -356,35 +318,46 @@
       border-color: #4a90e2;
     }
 
-    .input-block .block-run {
-      padding: 4px 6px;
-      font-size: 10px;
-      margin-right: 8px;
-    }
-
-    /* Output block specific */
-    .block.output-block .block-header {
-      background: #e8f4fc;
-    }
-
-    .block.input-block .block-header {
-      background: #f0fdf4;
-    }
-
-    .block-display {
-      padding: 8px 12px;
-      font-family: monospace;
+    .block-run-btn {
+      background: #4a90e2;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      width: 28px;
+      height: 24px;
+      cursor: pointer;
       font-size: 12px;
-      color: #333;
-      min-height: 24px;
-      background: #fafafa;
-      border-top: 1px solid #eee;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .block-run-btn:hover {
+      background: #357abd;
+    }
+
+    /* Output block terminal */
+    .block-terminal {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+      font-size: 11px;
+      padding: 8px 10px;
       border-radius: 0 0 8px 8px;
+      min-height: 40px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .terminal-line {
+      padding: 1px 0;
+      white-space: pre-wrap;
       word-break: break-all;
     }
 
-    .block-display.empty {
-      color: #999;
+    .terminal-empty {
+      color: #666;
       font-style: italic;
     }
 
@@ -502,6 +475,157 @@
     .empty-canvas h3 {
       margin: 0 0 8px;
       color: #666;
+    }
+
+    /* Block action toolbar */
+    .block-actions {
+      position: absolute;
+      top: -36px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      gap: 4px;
+      background: #333;
+      padding: 4px 8px;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .block.selected .block-actions {
+      display: flex;
+    }
+
+    .block-action-btn {
+      background: none;
+      border: none;
+      color: #ccc;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    .block-action-btn:hover {
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+    }
+
+    .block-action-btn.delete:hover {
+      background: rgba(231,76,60,0.2);
+      color: #e74c3c;
+    }
+
+    /* Color picker in toolbar */
+    .block-color-picker {
+      width: 20px;
+      height: 20px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      padding: 0;
+      background: transparent;
+    }
+
+    .block-color-picker::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .block-color-picker::-webkit-color-swatch {
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 4px;
+    }
+
+    /* Block I/O info - only show when selected */
+    .block-io-info {
+      padding: 6px 12px;
+      background: #f8f8f8;
+      border-top: 1px solid #eee;
+      border-radius: 0 0 8px 8px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #666;
+      display: none;
+      max-height: 80px;
+      overflow-y: auto;
+    }
+
+    .block.selected .block-io-info {
+      display: block;
+    }
+
+    .block-io-info .io-row {
+      display: flex;
+      gap: 6px;
+      margin: 2px 0;
+    }
+
+    .block-io-info .io-label {
+      color: #999;
+      flex-shrink: 0;
+    }
+
+    .block-io-info .io-value {
+      word-break: break-all;
+    }
+
+    .block-io-info .io-value.error {
+      color: #e74c3c;
+    }
+
+    .block-io-info .io-value.success {
+      color: #27ae60;
+    }
+
+    /* Modal overlay */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+    }
+
+    .modal {
+      background: white;
+      border-radius: 8px;
+      width: 700px;
+      max-width: 90vw;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+
+    .modal .editor-header {
+      border-radius: 8px 8px 0 0;
+    }
+
+    .modal .editor-header h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      flex: 1;
+    }
+
+    .modal .code-editor {
+      height: 300px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      margin: 16px;
+      flex: none;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid #ddd;
     }
   </style>
 </head>
@@ -781,6 +905,12 @@
         renderBlock(block);
       });
 
+      // Re-apply selection state
+      if (selectedBlock) {
+        const el = document.querySelector(`[data-block-id="${selectedBlock}"]`);
+        if (el) el.classList.add('selected');
+      }
+
       renderConnections();
     }
 
@@ -793,58 +923,79 @@
       el.style.top = block.y + 'px';
 
       if (block.type === 'input') {
-        // Input block: text field + output port only
+        // Input block: text field + output port + always-visible run button
         el.classList.add('input-block');
+        const output = blockOutputs[block.id];
+        const headerColor = block.color || '#f0fdf4';
         el.innerHTML = `
-          <div class="block-header">
+          <div class="block-actions">
+            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#f0fdf4'}" title="Block color">
+            <button class="block-action-btn" data-action="edit" title="Edit">✏️</button>
+            <button class="block-action-btn delete" data-action="delete" title="Delete">🗑️</button>
+          </div>
+          <div class="block-header" style="background: ${headerColor}">
             <span class="block-icon">📥</span>
             <span class="block-name">Text Input</span>
-            <button class="block-delete" data-action="delete">&times;</button>
           </div>
           <div class="block-body">
             <input type="text" class="block-input-field" data-action="input-value"
                    placeholder="Enter value..." value="${escapeHtml(block.value || '')}">
-            <button class="block-run" data-action="run">▶</button>
+            <button class="block-run-btn" data-action="run" title="Run">▶</button>
             <div class="block-port port-out" data-port="out" data-block="${block.id}"></div>
           </div>
+          ${output ? `<div class="block-io-info"><div class="io-row"><span class="io-label">out:</span><span class="io-value success">${escapeHtml(formatValue(output.value))}</span></div></div>` : ''}
         `;
       } else if (block.type === 'output') {
-        // Output block: input port only + display area
+        // Output block: input port only + terminal-like display
         el.classList.add('output-block');
-        const displayValue = blockOutputs[block.id];
-        const hasValue = displayValue !== undefined;
+        const outputLines = blockOutputs[block.id]?.lines || [];
+        const headerColor = block.color || '#e8f4fc';
         el.innerHTML = `
-          <div class="block-header">
+          <div class="block-actions">
+            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#e8f4fc'}" title="Block color">
+            <button class="block-action-btn" data-action="clear-output" title="Clear">🧹</button>
+            <button class="block-action-btn delete" data-action="delete" title="Delete">🗑️</button>
+          </div>
+          <div class="block-header" style="background: ${headerColor}">
             <span class="block-icon">📤</span>
             <span class="block-name">Text Output</span>
-            <button class="block-delete" data-action="delete">&times;</button>
           </div>
           <div class="block-body">
             <div class="block-port port-in" data-port="in" data-block="${block.id}"></div>
           </div>
-          <div class="block-display ${hasValue ? '' : 'empty'}">${hasValue ? escapeHtml(formatValue(displayValue.value)) : 'No input'}</div>
+          <div class="block-terminal">${outputLines.length > 0 ? outputLines.map(l => `<div class="terminal-line">${escapeHtml(formatValue(l))}</div>`).join('') : '<div class="terminal-empty">No output yet</div>'}</div>
         `;
       } else {
-        // Script block: both ports + run button
+        // Script block: both ports
         const script = scripts.find(s => s.id === block.scriptId);
         if (!script) return;
 
         const lang = getLanguage(script.language);
         const output = blockOutputs[block.id];
         const outputClass = output?.error ? 'error' : output?.success ? 'success' : '';
+        // Get input value from upstream
+        const upstream = currentComp.connections.find(c => c.toBlock === block.id);
+        const inputValue = upstream && blockOutputs[upstream.fromBlock] ? blockOutputs[upstream.fromBlock].value : null;
+        const headerColor = block.color || '#fafafa';
 
         el.innerHTML = `
-          <div class="block-header">
+          <div class="block-actions">
+            <input type="color" class="block-color-picker" data-action="color" value="${block.color || '#fafafa'}" title="Block color">
+            <button class="block-action-btn" data-action="edit" title="Edit">✏️</button>
+            <button class="block-action-btn delete" data-action="delete" title="Delete">🗑️</button>
+          </div>
+          <div class="block-header" style="background: ${headerColor}">
             <span class="block-icon">${lang?.icon || '📄'}</span>
             <span class="block-name">${script.name || 'untitled'}</span>
-            <button class="block-delete" data-action="delete">&times;</button>
           </div>
           <div class="block-body">
             <div class="block-port port-in" data-port="in" data-block="${block.id}"></div>
-            <button class="block-run" data-action="run">Run</button>
             <div class="block-port port-out" data-port="out" data-block="${block.id}"></div>
           </div>
-          ${output ? `<div class="block-output ${outputClass}">${escapeHtml(String(output.value ?? output.error ?? ''))}</div>` : ''}
+          <div class="block-io-info">
+            ${inputValue !== null ? `<div class="io-row"><span class="io-label">in:</span><span class="io-value">${escapeHtml(formatValue(inputValue))}</span></div>` : ''}
+            ${output ? `<div class="io-row"><span class="io-label">out:</span><span class="io-value ${outputClass}">${escapeHtml(String(output.value ?? output.error ?? ''))}</span></div>` : ''}
+          </div>
         `;
       }
 
@@ -929,6 +1080,9 @@
         c => c.fromBlock !== blockId && c.toBlock !== blockId
       );
       delete blockOutputs[blockId];
+      if (selectedBlock === blockId) {
+        selectedBlock = null;
+      }
       renderCanvas();
       debouncedSave();
     }
@@ -939,6 +1093,96 @@
         block.x = x;
         block.y = y;
       }
+    }
+
+    function selectBlock(blockId) {
+      selectedBlock = blockId;
+      // Update visual state
+      document.querySelectorAll('.block').forEach(el => {
+        el.classList.toggle('selected', el.dataset.blockId === blockId);
+      });
+    }
+
+    // ==================== MODAL EDITOR ====================
+
+    function openEditModal(blockId) {
+      const block = currentComp.blocks.find(b => b.id === blockId);
+      if (!block) return;
+
+      let title = '';
+      let content = '';
+      let canEdit = true;
+
+      if (block.type === 'input') {
+        title = 'Edit Input Block';
+        content = block.value || '';
+      } else if (block.type === 'script') {
+        const script = scripts.find(s => s.id === block.scriptId);
+        if (!script) return;
+        title = `Edit: ${script.name || 'untitled'}`;
+        content = script.code || '';
+      } else {
+        return; // Output blocks have no editable content
+      }
+
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+      overlay.innerHTML = `
+        <div class="modal">
+          <div class="editor-header">
+            <h3>${escapeHtml(title)}</h3>
+            <button class="btn-secondary btn-small" data-action="modal-close">&times;</button>
+          </div>
+          <textarea class="code-editor" id="modal-editor" spellcheck="false">${escapeHtml(content)}</textarea>
+          <div class="modal-footer">
+            <button class="btn-secondary" data-action="modal-cancel">Cancel</button>
+            <button class="btn-primary" data-action="modal-save">Save</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(overlay);
+
+      const editor = document.getElementById('modal-editor');
+      editor.focus();
+
+      // Handle modal actions
+      overlay.addEventListener('click', async (e) => {
+        const action = e.target.dataset.action;
+        if (action === 'modal-close' || action === 'modal-cancel') {
+          overlay.remove();
+        } else if (action === 'modal-save') {
+          const newValue = editor.value;
+          if (block.type === 'input') {
+            block.value = newValue;
+            debouncedSave();
+          } else if (block.type === 'script') {
+            const script = scripts.find(s => s.id === block.scriptId);
+            if (script) {
+              script.code = newValue;
+              await persistence.saveScript(script);
+            }
+          }
+          overlay.remove();
+          renderCanvas();
+        }
+      });
+
+      // Close on escape
+      const handleEsc = (e) => {
+        if (e.key === 'Escape') {
+          overlay.remove();
+          document.removeEventListener('keydown', handleEsc);
+        }
+      };
+      document.addEventListener('keydown', handleEsc);
+
+      // Close on click outside modal
+      overlay.addEventListener('mousedown', (e) => {
+        if (e.target === overlay) {
+          overlay.remove();
+        }
+      });
     }
 
     // ==================== CONNECTIONS ====================
@@ -1001,15 +1245,20 @@
         blockEl?.classList.remove('running');
         blockEl?.classList.add('success');
       } else if (block.type === 'output') {
-        // Output block receives from upstream
+        // Output block receives from upstream and appends to terminal
         const upstream = currentComp.connections.find(c => c.toBlock === blockId);
         if (upstream && blockOutputs[upstream.fromBlock]) {
-          blockOutputs[blockId] = { success: true, value: blockOutputs[upstream.fromBlock].value };
-          log(`Output: ${formatValue(blockOutputs[blockId].value)}`, 'success');
+          const value = blockOutputs[upstream.fromBlock].value;
+          // Initialize lines array if not present
+          if (!blockOutputs[blockId]) {
+            blockOutputs[blockId] = { lines: [] };
+          }
+          // Append the new value
+          blockOutputs[blockId].lines.push(value);
+          log(`Output: ${formatValue(value)}`, 'success');
           blockEl?.classList.remove('running');
           blockEl?.classList.add('success');
         } else {
-          blockOutputs[blockId] = { success: true, value: undefined };
           log(`Output: (no input connected)`, 'info');
           blockEl?.classList.remove('running');
         }
@@ -1149,7 +1398,22 @@
           return;
         }
 
-        // Run button
+        // Edit button
+        if (e.target.dataset.action === 'edit') {
+          openEditModal(blockId);
+          return;
+        }
+
+        // Clear output button (for output blocks)
+        if (e.target.dataset.action === 'clear-output') {
+          if (blockOutputs[blockId]) {
+            blockOutputs[blockId] = { lines: [] };
+            renderCanvas();
+          }
+          return;
+        }
+
+        // Run button (for input blocks)
         if (e.target.dataset.action === 'run') {
           runBlock(blockId);
           return;
@@ -1165,8 +1429,11 @@
           return;
         }
 
+        // Select block on click
+        selectBlock(blockId);
+
         // Header - drag block
-        if (e.target.closest('.block-header') && !e.target.classList.contains('block-delete')) {
+        if (e.target.closest('.block-header')) {
           draggingBlock = block;
           const rect = block.getBoundingClientRect();
           dragOffset.x = e.clientX - rect.left;
@@ -1175,18 +1442,32 @@
         }
       });
 
-      // Input block value changes
-      els.blocksContainer.addEventListener('input', (e) => {
-        if (e.target.dataset.action === 'input-value') {
-          const blockEl = e.target.closest('.block');
-          if (!blockEl) return;
+      // Click on canvas (not on a block) to deselect
+      els.canvas.addEventListener('mousedown', (e) => {
+        if (!e.target.closest('.block')) {
+          selectBlock(null);
+        }
+      });
 
-          const blockId = blockEl.dataset.blockId;
-          const block = currentComp.blocks.find(b => b.id === blockId);
-          if (block && block.type === 'input') {
+      // Input block value changes and color picker
+      els.blocksContainer.addEventListener('input', (e) => {
+        const blockEl = e.target.closest('.block');
+        if (!blockEl) return;
+        const blockId = blockEl.dataset.blockId;
+        const block = currentComp.blocks.find(b => b.id === blockId);
+        if (!block) return;
+
+        if (e.target.dataset.action === 'input-value') {
+          if (block.type === 'input') {
             block.value = e.target.value;
             debouncedSave();
           }
+        } else if (e.target.dataset.action === 'color') {
+          block.color = e.target.value;
+          // Update header color immediately
+          const header = blockEl.querySelector('.block-header');
+          if (header) header.style.background = e.target.value;
+          debouncedSave();
         }
       });
 
