@@ -78,7 +78,7 @@
   </div>
 
   <script type="module">
-    import { getSlot, getNextSlotId, getPreviousSlotId } from './slot-config.js';
+    import { getSlot, getNextSlotId, getPreviousSlotId, getLanguage } from './slot-config.js';
     import { SlotEngine } from './slot-engine.js';
     import { persistence } from './slot-persistence.js';
     import { registerLanguage } from './shared/language-registry.js';
@@ -94,6 +94,7 @@
     let currentSlot = null;
     let slotEngine = null;
     let currentSlotId = null;
+    let currentLanguage = null;
     let saveTimeout = null;
 
     // DOM Elements
@@ -118,33 +119,35 @@
     // Initialize
     async function init() {
       try {
-        // Parse slot ID from URL
-        console.log('=== Slot Template Debug ===');
-        console.log('Full URL:', window.location.href);
-        console.log('Search params:', window.location.search);
-
         const params = new URLSearchParams(window.location.search);
+        const langParam = params.get('lang');
         const slotIdStr = params.get('slot');
-        console.log('Parsed slot ID:', slotIdStr);
 
-        if (!slotIdStr) {
+        if (!langParam || !slotIdStr) {
           document.body.innerHTML = `
             <div style="display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; font-family: sans-serif;">
-              <h1 style="color: #e74c3c; margin-bottom: 20px;">⚠️ No Slot Specified</h1>
-              <p style="color: #666; margin-bottom: 30px;">Please navigate from the <a href="/" style="color: #4a90e2;">Slot List</a> or add ?slot=N to the URL</p>
+              <h1 style="color: #e74c3c; margin-bottom: 20px;">⚠️ Missing Parameters</h1>
+              <p style="color: #666; margin-bottom: 30px;">Please navigate from the <a href="/" style="color: #4a90e2;">Slot List</a></p>
               <a href="/" class="btn-primary" style="background: #4a90e2; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;">Go to Slot List</a>
             </div>
           `;
           return;
         }
 
+        currentLanguage = langParam;
         currentSlotId = parseInt(slotIdStr, 10);
 
         // Load slot configuration
-        currentSlot = getSlot(currentSlotId);
+        currentSlot = getSlot(currentLanguage, currentSlotId);
 
         if (!currentSlot) {
-          appendToConsole(`Error: Slot ${currentSlotId} not found`, 'error');
+          document.body.innerHTML = `
+            <div style="display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; font-family: sans-serif;">
+              <h1 style="color: #e74c3c; margin-bottom: 20px;">⚠️ Slot Not Found</h1>
+              <p style="color: #666; margin-bottom: 30px;">Slot ${currentSlotId} for ${currentLanguage} doesn't exist</p>
+              <a href="/" class="btn-primary" style="background: #4a90e2; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;">Go to Slot List</a>
+            </div>
+          `;
           return;
         }
 
@@ -155,11 +158,11 @@
         slotEngine = new SlotEngine(currentSlot);
         await slotEngine.initialize();
 
-        // Initialize UI (after slotEngine so we can display language)
+        // Initialize UI
         displaySlotInfo();
 
         // Load saved code or use starter code
-        const savedCode = await persistence.loadCode(currentSlotId);
+        const savedCode = await persistence.loadCode(currentLanguage, currentSlotId);
         if (savedCode) {
           elements.codeEditor.value = savedCode;
         } else {
@@ -167,7 +170,7 @@
         }
 
         // Check if slot is completed
-        const isCompleted = await persistence.isCompleted(currentSlotId);
+        const isCompleted = await persistence.isCompleted(currentLanguage, currentSlotId);
         if (isCompleted) {
           updateStatus('completed', `✓ Completed`);
         }
@@ -184,7 +187,8 @@
     }
 
     function displaySlotInfo() {
-      elements.slotTitle.textContent = `Slot ${currentSlot.id}: ${currentSlot.title}`;
+      const lang = getLanguage(currentLanguage);
+      elements.slotTitle.textContent = `${lang.icon} Slot ${currentSlot.id}: ${currentSlot.title}`;
       elements.challengeTitle.textContent = currentSlot.title;
       elements.challengeDescription.textContent = currentSlot.description;
       elements.difficultyBadge.textContent = currentSlot.difficulty || 'beginner';
@@ -209,8 +213,8 @@
     }
 
     function updateNavigationButtons() {
-      const prevId = getPreviousSlotId(currentSlotId);
-      const nextId = getNextSlotId(currentSlotId);
+      const prevId = getPreviousSlotId(currentLanguage, currentSlotId);
+      const nextId = getNextSlotId(currentLanguage, currentSlotId);
 
       elements.prevBtn.disabled = !prevId;
       elements.nextBtn.disabled = !nextId;
@@ -224,7 +228,7 @@
     }
 
     function navigateToSlot(slotId) {
-      window.location.href = `slot-template?slot=${slotId}`;
+      window.location.href = `slot-template?lang=${currentLanguage}&slot=${slotId}`;
     }
 
     function setupEventListeners() {
@@ -235,7 +239,7 @@
       elements.codeEditor.addEventListener('input', () => {
         clearTimeout(saveTimeout);
         saveTimeout = setTimeout(async () => {
-          await persistence.saveCode(currentSlotId, elements.codeEditor.value);
+          await persistence.saveCode(currentLanguage, currentSlotId, elements.codeEditor.value);
         }, 1000);
       });
 
@@ -247,7 +251,6 @@
 
       // Keyboard shortcuts
       document.addEventListener('keydown', (e) => {
-        // Ctrl+Enter or Cmd+Enter to run
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
           runTests();
@@ -257,66 +260,45 @@
 
     async function runTests() {
       try {
-        // Disable run button
         elements.runBtn.disabled = true;
         elements.runBtn.textContent = '⟳ Running...';
 
-        // Clear console
         clearConsole();
-
-        // Update status
         updateStatus('running', 'Running tests...');
 
-        // Reset all test case indicators
-        currentSlot.inputs.forEach((input, index) => {
+        currentSlot.inputs.forEach((_, index) => {
           updateTestCaseStatus(index, 'pending');
         });
 
-        // Get user code
         const userCode = elements.codeEditor.value;
-
-        // Run all tests
         const results = await slotEngine.runAllTests(userCode);
 
-        // Display results
         appendToConsole(`\n=== Test Results ===\n`, 'info');
 
         results.testResults.forEach((testResult, index) => {
           const formattedResult = SlotEngine.formatTestResult(testResult);
           const status = testResult.passed ? 'success' : 'error';
           appendToConsole(formattedResult, status);
-
-          // Update test case indicator
           updateTestCaseStatus(index, testResult.passed ? 'passed' : 'failed');
         });
 
-        // Display logs if any
         if (results.logs.length > 0) {
           appendToConsole(`\n=== Console Logs ===\n`, 'info');
-          results.logs.forEach(log => {
-            appendToConsole(log, 'log');
-          });
+          results.logs.forEach(log => appendToConsole(log, 'log'));
         }
 
-        // Update overall status
         if (results.allPassed) {
           updateStatus('passed', `✓ All tests passed! (${results.passCount}/${results.totalCount})`);
-          await persistence.markCompleted(currentSlotId);
+          await persistence.markCompleted(currentLanguage, currentSlotId);
 
-          // Add visual celebration
           elements.codeEditor.classList.add('success-glow');
-          setTimeout(() => {
-            elements.codeEditor.classList.remove('success-glow');
-          }, 2000);
+          setTimeout(() => elements.codeEditor.classList.remove('success-glow'), 2000);
         } else {
           updateStatus('failed', `✗ ${results.passCount}/${results.totalCount} tests passed`);
-          await persistence.markIncomplete(currentSlotId);
+          await persistence.markIncomplete(currentLanguage, currentSlotId);
 
-          // Add visual feedback
           elements.codeEditor.classList.add('error-glow');
-          setTimeout(() => {
-            elements.codeEditor.classList.remove('error-glow');
-          }, 2000);
+          setTimeout(() => elements.codeEditor.classList.remove('error-glow'), 2000);
         }
 
       } catch (err) {
@@ -324,7 +306,6 @@
         appendToConsole(`\nError: ${err.message}`, 'error');
         updateStatus('error', '⚠ Error during execution');
       } finally {
-        // Re-enable run button
         elements.runBtn.disabled = false;
         elements.runBtn.textContent = '▶ Run Code';
       }
@@ -335,39 +316,19 @@
       if (!testCase) return;
 
       const statusIcon = testCase.querySelector('.test-status');
-
-      if (status === 'pending') {
-        statusIcon.textContent = '○';
-        statusIcon.className = 'test-status pending';
-      } else if (status === 'passed') {
-        statusIcon.textContent = '✓';
-        statusIcon.className = 'test-status passed';
-      } else if (status === 'failed') {
-        statusIcon.textContent = '✗';
-        statusIcon.className = 'test-status failed';
-      }
+      const icons = { pending: '○', passed: '✓', failed: '✗' };
+      statusIcon.textContent = icons[status] || '○';
+      statusIcon.className = `test-status ${status}`;
     }
 
     function updateStatus(state, message) {
       const statusIcon = elements.statusDisplay.querySelector('.status-icon');
       const statusText = elements.statusDisplay.querySelector('.status-text');
 
-      statusIcon.textContent = getStatusIcon(state);
+      const icons = { pending: '○', running: '⟳', passed: '✓', failed: '✗', error: '⚠', completed: '✓' };
+      statusIcon.textContent = icons[state] || '○';
       statusText.textContent = message;
-
       elements.statusDisplay.className = `status-display status-${state}`;
-    }
-
-    function getStatusIcon(state) {
-      switch (state) {
-        case 'pending': return '○';
-        case 'running': return '⟳';
-        case 'passed': return '✓';
-        case 'failed': return '✗';
-        case 'error': return '⚠';
-        case 'completed': return '✓';
-        default: return '○';
-      }
     }
 
     function appendToConsole(message, type = 'log') {
@@ -375,8 +336,6 @@
       line.className = `console-line console-${type}`;
       line.textContent = message;
       elements.consoleOutput.appendChild(line);
-
-      // Auto-scroll to bottom
       elements.consoleOutput.scrollTop = elements.consoleOutput.scrollHeight;
     }
 
@@ -385,19 +344,12 @@
     }
 
     function toggleHint() {
-      if (elements.hintText.style.display === 'none') {
-        elements.hintText.style.display = 'block';
-        elements.hintBtn.textContent = '💡 Hide Hint';
-      } else {
-        elements.hintText.style.display = 'none';
-        elements.hintBtn.textContent = '💡 Show Hint';
-      }
+      const hidden = elements.hintText.style.display === 'none';
+      elements.hintText.style.display = hidden ? 'block' : 'none';
+      elements.hintBtn.textContent = hidden ? '💡 Hide Hint' : '💡 Show Hint';
     }
 
-    // Import SlotEngine's formatValue for test cases
     window.SlotEngine = SlotEngine;
-
-    // Start the app
     init();
   </script>
 </body>
