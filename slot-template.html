@@ -29,7 +29,7 @@
     <div class="top-bar-right">
       <button class="btn-secondary" id="prev-btn">← Prev</button>
       <button class="btn-secondary" id="next-btn">Next →</button>
-      <a href="/" class="btn-secondary">Slot List</a>
+      <a href="index.html" class="btn-secondary">Slot List</a>
     </div>
   </div>
 
@@ -132,8 +132,8 @@
           document.body.innerHTML = `
             <div style="display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; font-family: sans-serif;">
               <h1 style="color: #e74c3c; margin-bottom: 20px;">⚠️ Missing Parameters</h1>
-              <p style="color: #666; margin-bottom: 30px;">Please navigate from the <a href="/" style="color: #4a90e2;">Slot List</a></p>
-              <a href="/" class="btn-primary" style="background: #4a90e2; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;">Go to Slot List</a>
+              <p style="color: #666; margin-bottom: 30px;">Please navigate from the <a href="index.html" style="color: #4a90e2;">Slot List</a></p>
+              <a href="index.html" class="btn-primary" style="background: #4a90e2; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;">Go to Slot List</a>
             </div>
           `;
           return;
@@ -150,7 +150,7 @@
             <div style="display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; font-family: sans-serif;">
               <h1 style="color: #e74c3c; margin-bottom: 20px;">⚠️ Slot Not Found</h1>
               <p style="color: #666; margin-bottom: 30px;">Slot ${currentSlotId} for ${currentLanguage} doesn't exist</p>
-              <a href="/" class="btn-primary" style="background: #4a90e2; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;">Go to Slot List</a>
+              <a href="index.html" class="btn-primary" style="background: #4a90e2; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;">Go to Slot List</a>
             </div>
           `;
           return;
@@ -239,7 +239,7 @@
     }
 
     function navigateToSlot(slotId) {
-      window.location.href = `slot-template?lang=${currentLanguage}&slot=${slotId}`;
+      window.location.href = `slot-template.html?lang=${currentLanguage}&slot=${slotId}`;
     }
 
     function setupEventListeners() {

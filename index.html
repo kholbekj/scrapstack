@@ -469,6 +469,12 @@
       <span class="slot-title" id="peer-count">0 peers</span>
     </div>
     <div class="top-bar-right">
+      <button class="icon-btn" id="reset-btn" title="Reset all data">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+        </svg>
+        <span>Reset</span>
+      </button>
       <button class="icon-btn" id="composer-btn" title="Composer">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="3" width="6" height="6" rx="1"></rect>
@@ -885,7 +891,7 @@
         const isCompleted = completedSlots.includes(slot.id);
 
         const card = document.createElement('a');
-        card.href = `slot-template?lang=${selectedLanguage}&slot=${slot.id}`;
+        card.href = `slot-template.html?lang=${selectedLanguage}&slot=${slot.id}`;
         card.className = `slot-card${isCompleted ? ' completed' : ''}`;
 
         card.innerHTML = `
@@ -941,7 +947,27 @@
     function setupEventListeners() {
       // Navigation
       document.getElementById('composer-btn').addEventListener('click', () => {
-        window.location.href = 'composer';
+        window.location.href = 'composer.html';
+      });
+
+      // Reset all data
+      document.getElementById('reset-btn').addEventListener('click', async () => {
+        if (!confirm('Reset ALL data? This will delete all scripts, compositions, seen peers, and messages.')) return;
+        try {
+          const dbs = ['scrapstack-slots', 'scrapstack-presence'];
+          for (const dbName of dbs) {
+            await new Promise((resolve, reject) => {
+              const req = indexedDB.deleteDatabase(dbName);
+              req.onsuccess = () => resolve();
+              req.onerror = () => reject(req.error);
+              req.onblocked = () => resolve();
+            });
+          }
+          alert('All data reset. Reloading...');
+          window.location.reload();
+        } catch (err) {
+          alert('Reset error: ' + err.message);
+        }
       });
 
       // View switching

@@ -35,9 +35,7 @@ export async function initP2P() {
     `);
     console.log('[P2P] Presence table created');
 
-    // Create peer_messages table for P2P messaging
-    // Drop first to ensure schema is correct (cr-sqlite is strict about schema for CRR)
-    await db.exec(`DROP TABLE IF EXISTS peer_messages`);
+    // Create peer_messages table for P2P messaging (if it doesn't exist)
     await db.exec(`
       CREATE TABLE IF NOT EXISTS peer_messages (
         id TEXT PRIMARY KEY NOT NULL,
@@ -48,7 +46,7 @@ export async function initP2P() {
         read INTEGER DEFAULT 0
       )
     `);
-    console.log('[P2P] Messages table created');
+    console.log('[P2P] Messages table ready');
 
     // Enable sync for both tables
     await db.enableSync('presence');
