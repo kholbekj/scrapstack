@@ -569,12 +569,13 @@
   </div>
 
   <script type="module">
-    import { getLanguages, getSlotsForLanguage, getTotalSlots, getLanguage } from './slot-config.js';
-    import { persistence } from './slot-persistence.js';
-    import { registerLanguage, switchLanguage, executeCode } from './shared/language-registry.js';
-    import { lua } from './shared/languages/lua.js';
-    import { clojure } from './shared/languages/clojure.js';
-    import './app.js';
+    import { getLanguages, getSlotsForLanguage, getTotalSlots, getLanguage } from './slot-config.js?v=2';
+    import { persistence } from './slot-persistence.js?v=2';
+    import { registerLanguage, switchLanguage, executeCode } from './shared/language-registry.js?v=2';
+    import { lua } from './shared/languages/lua.js?v=2';
+    import { clojure } from './shared/languages/clojure.js?v=2';
+    import './app.js?v=2';
+    import { initPeerPanel } from './shared/peer-panel.js?v=2';
 
     // Register language runtimes
     registerLanguage(lua);
@@ -630,6 +631,9 @@
         await loadScripts();
 
         setupEventListeners();
+
+        // Initialize peer panel after P2P is ready
+        setTimeout(() => initPeerPanel(), 1000);
       } catch (err) {
         console.error('Initialization error:', err);
         alert(`Error initializing app: ${err.message}`);

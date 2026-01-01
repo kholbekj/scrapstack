@@ -4,7 +4,7 @@
  */
 
 import { Ledger } from '@drifting-ink/ledger';
-import { persistence } from './slot-persistence.js';
+import { persistence } from './slot-persistence.js?v=2';
 
 // Static room token for P2P presence
 const ROOM_TOKEN = 'scrapstack-default-room';
@@ -12,6 +12,7 @@ const SIGNALING_URL = 'wss://drifting.ink/ws/signal';
 
 // Export db for use in composer
 export let db = null;
+let dbReady = false;
 let peerCount = 0;
 
 /**
@@ -21,8 +22,11 @@ export async function initP2P() {
   try {
     console.log('[P2P] Initializing...');
 
-    // Create minimal database
-    db = new Ledger({ dbName: 'scrapstack-presence' });
+    // Ensure persistence is initialized (safe to call multiple times)
+    await persistence.init();
+
+    // Create minimal database (v2 to clear stale CRDT state)
+    db = new Ledger({ dbName: 'scrapstack-presence-v2' });
     await db.init();
     console.log('[P2P] Database initialized');
 
@@ -48,9 +52,20 @@ export async function initP2P() {
     `);
     console.log('[P2P] Messages table ready');
 
-    // Enable sync for both tables
+    // Create nicknames table for broadcasting self-chosen names
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS nicknames (
+        peer_id TEXT PRIMARY KEY NOT NULL,
+        nickname TEXT,
+        updated_at TEXT DEFAULT (datetime('now'))
+      )
+    `);
+    console.log('[P2P] Nicknames table ready');
+
+    // Enable sync for all tables
     await db.enableSync('presence');
     await db.enableSync('peer_messages');
+    await db.enableSync('nicknames');
     console.log('[P2P] Sync enabled');
 
     // Listen for peer changes
@@ -88,6 +103,7 @@ export async function initP2P() {
     // Connect to signaling server
     console.log('[P2P] Connecting to signaling server...');
     await db.connect(SIGNALING_URL, ROOM_TOKEN);
+    dbReady = true;
     console.log('[P2P] Connection complete');
 
   } catch (err) {
@@ -122,6 +138,7 @@ export function getPeerCount() {
  * Get this peer's node ID
  */
 export function getNodeId() {
+  if (!dbReady) return null;
   return db?.getNodeId() || null;
 }
 
@@ -129,6 +146,7 @@ export function getNodeId() {
  * Get all connected peer IDs
  */
 export function getConnectedPeers() {
+  if (!dbReady) return [];
   return db?.getPeers() || [];
 }
 
@@ -243,6 +261,65 @@ export async function debugGetAllMessages() {
   const messages = rowsToObjects(result);
   console.log('[P2P DEBUG] All messages in table:', messages);
   return messages;
+}
+
+// ==================== NICKNAMES ====================
+
+/**
+ * Set my own broadcast nickname (visible to all peers)
+ */
+export async function setMyNickname(nickname) {
+  if (!dbReady) throw new Error('P2P not initialized');
+
+  const myId = db.getNodeId();
+  const updatedAt = new Date().toISOString();
+  const escapedNickname = nickname ? nickname.replace(/'/g, "''") : '';
+
+  await db.exec(`
+    INSERT OR REPLACE INTO nicknames (peer_id, nickname, updated_at)
+    VALUES ('${myId}', '${escapedNickname}', '${updatedAt}')
+  `);
+
+  console.log('[P2P] Broadcast nickname set:', nickname);
+}
+
+/**
+ * Get a peer's broadcast nickname
+ */
+export async function getBroadcastNickname(peerId) {
+  if (!dbReady) return null;
+
+  const result = await db.exec(`
+    SELECT nickname FROM nicknames WHERE peer_id = '${peerId}'
+  `);
+  const rows = rowsToObjects(result);
+  return rows[0]?.nickname || null;
+}
+
+/**
+ * Get all broadcast nicknames as a map { peerId: nickname }
+ */
+export async function getAllBroadcastNicknames() {
+  if (!dbReady) return {};
+
+  const result = await db.exec(`SELECT peer_id, nickname FROM nicknames`);
+  const rows = rowsToObjects(result);
+  const map = {};
+  rows.forEach(r => {
+    if (r.nickname) {
+      map[r.peer_id] = r.nickname;
+    }
+  });
+  return map;
+}
+
+/**
+ * Get my own broadcast nickname
+ */
+export async function getMyBroadcastNickname() {
+  if (!dbReady) return null;
+  const myId = db.getNodeId();
+  return getBroadcastNickname(myId);
 }
 
 // Auto-initialize when module loads

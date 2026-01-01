@@ -769,11 +769,11 @@
   </div>
 
   <script type="module">
-    import { getLanguages, getLanguage } from './slot-config.js';
-    import { persistence } from './slot-persistence.js';
-    import { registerLanguage, switchLanguage, executeCode } from './shared/language-registry.js';
-    import { lua } from './shared/languages/lua.js';
-    import { clojure } from './shared/languages/clojure.js';
+    import { getLanguages, getLanguage } from './slot-config.js?v=2';
+    import { persistence } from './slot-persistence.js?v=2';
+    import { registerLanguage, switchLanguage, executeCode } from './shared/language-registry.js?v=2';
+    import { lua } from './shared/languages/lua.js?v=2';
+    import { clojure } from './shared/languages/clojure.js?v=2';
     import {
       db as p2pDb,
       getNodeId,
@@ -781,8 +781,11 @@
       sendToPeer,
       getUnreadMessages,
       markMessageRead,
-      clearReadMessages
-    } from './app.js';
+      clearReadMessages,
+      getAllBroadcastNicknames
+    } from './app.js?v=2';
+    import { initPeerPanel } from './shared/peer-panel.js?v=2';
+    import { getPeerDisplayInfo, truncatePeerId } from './shared/peer-utils.js?v=2';
 
     registerLanguage(lua);
     registerLanguage(clojure);
@@ -801,6 +804,7 @@
     // P2P State
     let seenPeers = [];
     let peerMailbox = [];
+    let broadcastNicknames = {};
 
     // DOM
     const els = {
@@ -826,6 +830,7 @@
 
       // Load P2P state
       seenPeers = await persistence.getAllSeenPeers();
+      broadcastNicknames = await getAllBroadcastNicknames();
       await refreshMailbox();
 
       renderScriptList();
@@ -838,6 +843,9 @@
       }
 
       setupEventListeners();
+
+      // Initialize peer panel after P2P is ready
+      setTimeout(() => initPeerPanel(), 1000);
 
       // Listen for P2P events
       // p2pDb might not be ready yet, so retry
@@ -852,6 +860,8 @@
           p2pDb.on('sync', async () => {
             console.log('[Composer] Sync event - refreshing mailbox');
             await refreshMailbox();
+            broadcastNicknames = await getAllBroadcastNicknames();
+            renderCanvas();
           });
         } else {
           setTimeout(setupP2PListeners, 500);
@@ -883,6 +893,17 @@
 
     async function refreshSeenPeers() {
       seenPeers = await persistence.getAllSeenPeers();
+      broadcastNicknames = await getAllBroadcastNicknames();
+    }
+
+    /**
+     * Get display name for a peer with priority: local > broadcast > truncated ID
+     */
+    function getPeerDisplayName(peerId) {
+      const seenPeer = seenPeers.find(p => p.peerId === peerId);
+      const localName = seenPeer?.nickname;
+      const broadcastName = broadcastNicknames[peerId];
+      return localName || broadcastName || truncatePeerId(peerId);
     }
 
     // ==================== SCRIPTS SIDEBAR ====================
@@ -1151,7 +1172,7 @@
         const peerOptions = seenPeers
           .filter(p => p.peerId !== myNodeId)
           .map(p => `<option value="${p.peerId}" ${block.targetPeerId === p.peerId ? 'selected' : ''}>
-            ${escapeHtml(p.nickname || p.peerId.substring(0, 8) + '...')}
+            ${escapeHtml(getPeerDisplayName(p.peerId))}
           </option>`)
           .join('');
 
@@ -1204,8 +1225,7 @@
           </div>
           <div class="block-terminal">${peerMailbox.length > 0 ?
             peerMailbox.slice(0, 5).map(m => {
-              const sender = seenPeers.find(p => p.peerId === m.from_peer);
-              const senderName = sender?.nickname || m.from_peer?.substring(0, 8) + '...';
+              const senderName = getPeerDisplayName(m.from_peer);
               let content;
               try { content = JSON.parse(m.content); } catch { content = m.content; }
               return `<div class="terminal-line unread"><span class="msg-from">${escapeHtml(senderName)}:</span> ${escapeHtml(formatValue(content))}</div>`;
@@ -1529,8 +1549,7 @@
           const value = blockOutputs[upstream.fromBlock].value;
           try {
             await sendToPeer(block.targetPeerId, value);
-            const targetPeer = seenPeers.find(p => p.peerId === block.targetPeerId);
-            const targetName = targetPeer?.nickname || block.targetPeerId.substring(0, 8) + '...';
+            const targetName = getPeerDisplayName(block.targetPeerId);
             blockOutputs[blockId] = { success: true, message: `Sent to ${targetName}`, value };
             log(`Sent to ${targetName}: ${formatValue(value)}`, 'success');
             blockEl?.classList.remove('running');
@@ -1556,8 +1575,7 @@
             try { content = JSON.parse(msg.content); } catch { content = msg.content; }
             blockOutputs[blockId] = { success: true, value: content };
 
-            const sender = seenPeers.find(p => p.peerId === msg.from_peer);
-            const senderName = sender?.nickname || msg.from_peer?.substring(0, 8) + '...';
+            const senderName = getPeerDisplayName(msg.from_peer);
             log(`Received from ${senderName}: ${formatValue(content)}`, 'success');
             blockEl?.classList.remove('running');
             blockEl?.classList.add('success');
@@ -1638,8 +1656,7 @@
         try { content = JSON.parse(msg.content); } catch { content = msg.content; }
         blockOutputs[blockId] = { success: true, value: content };
 
-        const sender = seenPeers.find(p => p.peerId === msg.from_peer);
-        const senderName = sender?.nickname || msg.from_peer?.substring(0, 8) + '...';
+        const senderName = getPeerDisplayName(msg.from_peer);
         log(`Received from ${senderName}: ${formatValue(content)}`, 'success');
 
         // Remove from local mailbox

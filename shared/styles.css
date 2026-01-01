@@ -666,3 +666,229 @@ body {
 .console-content::-webkit-scrollbar-thumb:hover {
   background: #666;
 }
+
+/* ==================== PEER PANEL ==================== */
+
+.peer-panel {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 300px;
+  background: white;
+  border-left: 1px solid #ddd;
+  transform: translateX(100%);
+  transition: transform 0.2s ease;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.1);
+}
+
+.peer-panel.open {
+  transform: translateX(0);
+}
+
+.peer-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  border-bottom: 1px solid #ddd;
+  background: #2c3e50;
+  color: white;
+}
+
+.peer-panel-header h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.peer-panel-close {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.peer-panel-close:hover {
+  opacity: 1;
+}
+
+.peer-panel-section {
+  padding: 16px;
+  border-bottom: 1px solid #eee;
+}
+
+.peer-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #888;
+  margin-bottom: 10px;
+  display: block;
+}
+
+.peer-nickname-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+
+.peer-nickname-input:focus {
+  outline: none;
+  border-color: #4a90e2;
+}
+
+.peer-id-display {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #999;
+  font-family: monospace;
+}
+
+.peer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.peer-list-offline {
+  max-height: 200px;
+}
+
+.peer-empty {
+  font-size: 13px;
+  color: #999;
+  font-style: italic;
+  padding: 8px 0;
+}
+
+.peer-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 6px;
+  background: #f8f8f8;
+  transition: background 0.2s;
+}
+
+.peer-item:hover {
+  background: #f0f0f0;
+}
+
+.peer-status {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ccc;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.peer-status.online {
+  background: #27ae60;
+  box-shadow: 0 0 6px rgba(39, 174, 96, 0.5);
+}
+
+.peer-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.peer-display-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peer-broadcast-name {
+  font-size: 11px;
+  color: #4a90e2;
+  margin-top: 2px;
+}
+
+.peer-id-small {
+  font-size: 10px;
+  color: #999;
+  font-family: monospace;
+  margin-top: 2px;
+}
+
+.peer-local-nickname {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 12px;
+  background: transparent;
+  margin-top: 6px;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.peer-local-nickname::placeholder {
+  color: #bbb;
+}
+
+.peer-local-nickname:hover {
+  border-color: #ddd;
+  background: white;
+}
+
+.peer-local-nickname:focus {
+  outline: none;
+  border-color: #4a90e2;
+  background: white;
+}
+
+/* Peer Panel Toggle Button */
+.peer-panel-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: white;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.2s;
+}
+
+.peer-panel-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.peer-panel-toggle-btn svg {
+  flex-shrink: 0;
+}
+
+.peer-panel-badge {
+  background: #4a90e2;
+  color: white;
+  border-radius: 10px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 18px;
+  text-align: center;
+}
+
+.peer-panel-badge:empty {
+  display: none;
+}

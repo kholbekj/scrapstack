@@ -11,9 +11,14 @@ export class SlotPersistence {
   }
 
   /**
-   * Initialize IndexedDB connection
+   * Initialize IndexedDB connection (safe to call multiple times)
    */
   async init() {
+    // Already initialized
+    if (this.db) {
+      return;
+    }
+
     return new Promise((resolve, reject) => {
       const request = indexedDB.open(this.dbName, this.dbVersion);
 
@@ -104,6 +109,36 @@ export class SlotPersistence {
       const tx = this.db.transaction('preferences', 'readonly');
       const store = tx.objectStore('preferences');
       const request = store.get('selectedLanguage');
+      request.onsuccess = () => resolve(request.result?.value || null);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Save my own nickname preference (for display before P2P syncs)
+   */
+  async saveMyNickname(nickname) {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('preferences', 'readwrite');
+      const store = tx.objectStore('preferences');
+      const request = store.put({ key: 'myNickname', value: nickname });
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
+   * Load my nickname preference
+   */
+  async loadMyNickname() {
+    if (!this.db) throw new Error('Database not initialized');
+
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction('preferences', 'readonly');
+      const store = tx.objectStore('preferences');
+      const request = store.get('myNickname');
       request.onsuccess = () => resolve(request.result?.value || null);
       request.onerror = () => reject(request.error);
     });
